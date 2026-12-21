@@ -1,0 +1,49 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leitor de Comanda — Teste Online</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>body{font-family:system-ui;background:#111827;color:#f9fafb;margin:0;padding:16px}main{max-width:760px;margin:auto}h1{color:#facc15}.card{background:#1f2937;border-radius:16px;padding:16px;margin:14px 0}input,select,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box;font-size:16px}button{background:#facc15;font-weight:700}.blue{background:#2563eb;color:#fff}.orange{background:#ea580c;color:#fff}.green{background:#16a34a;color:#fff}.muted{color:#d1d5db}.row{display:flex;gap:8px}.row>*{flex:1}.item{border-top:1px solid #374151;padding:12px 0}small{color:#d1d5db}</style></head>
+<body><main><h1>🛵 Leitor de Comanda</h1><p class="muted">Versão teste online • cada conta vê só o próprio histórico</p>
+<section id="auth" class="card"><h2>Entrar / criar conta</h2><input id="email" type="email" placeholder="E-mail"><input id="pass" type="password" placeholder="Senha"><button onclick="login()">Entrar</button><button class="blue" onclick="signup()">Criar conta</button><p id="msg"></p></section>
+<section id="app" style="display:none">
+<div class="card"><b id="who"></b><button onclick="logout()">Sair</button><p id="mode" class="muted"></p></div>
+<div class="card"><h2>Nova entrega</h2>
+<label>Foto da comanda (teste: confira e preencha abaixo)</label><input id="photo" type="file" accept="image/*" capture="environment"><img id="preview" style="max-width:100%;border-radius:12px">
+<select id="store"><option>Tele Xis</option><option>Charrua Burger</option><option>Outra loja</option></select>
+<input id="fee" inputmode="decimal" placeholder="Taxa de entrega ex: 12,50"><input id="customer" placeholder="Cliente"><input id="address" placeholder="Endereço completo"><input id="km" inputmode="decimal" placeholder="KM da loja até o cliente (opcional)">
+<button class="green" onclick="add()">Salvar entrega</button></div>
+<div class="card"><h2>Resumo</h2><p id="summary"></p><div class="row"><button onclick="exportCSV()">Exportar CSV</button><button onclick="window.print()">PDF / Imprimir</button></div></div>
+<div class="card"><h2>Minhas entregas</h2><div id="list"></div></div>
+</section></main>
+<script>
+const SUPABASE_URL='https://atfnlfakloctglqvarvo.supabase.co', SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0Zm5sZmFrbG9jdGdscXZhcnZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTkwNTEsImV4cCI6MjExMzM3NTA1MX0.fPyWSaL-ML8sr_fkFfKPF1i5hlzxSFkXshg1qq5A5Hw';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let user=null, items=[], cloud=true;
+const $=id=>document.getElementById(id);
+const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function localKey(){return 'leitor-teste-'+user.id}
+function saveLocal(){localStorage.setItem(localKey(),JSON.stringify(items))}
+async function load(){
+ const {data,error}=await sb.from('deliveries').select('*').order('created_at',{ascending:false});
+ if(error){cloud=false;items=JSON.parse(localStorage.getItem(localKey())||'[]');$('mode').textContent='Modo teste: histórico salvo neste aparelho, separado por conta. Versão final sincroniza na nuvem.';}
+ else{cloud=true;items=data.map(d=>({id:d.id,store:d.store,fee:d.fee_cents/100,customer:d.customer,address:d.address_raw,status:d.status,created_at:d.created_at}));$('mode').textContent='Histórico sincronizado na nuvem.';}
+ render();
+}
+function render(){
+ const total=items.reduce((s,i)=>s+Number(i.fee||0),0), km=items.reduce((s,i)=>s+Number(i.km||0),0);
+ $('summary').textContent=items.length+' entregas • '+money(total)+' em taxas • '+km.toFixed(1).replace('.',',')+' km';
+ $('list').innerHTML=items.map((i,x)=>`<div class="item"><b>${i.store||''}</b> — ${money(i.fee)}<br>${i.customer||''}<br><small>${i.address||''} ${i.km?'• '+i.km+' km':''} • ${i.status==='delivered'?'Entregue':'Pendente'}</small><div class="row"><button class="green" onclick="done(${x})">Já entreguei</button><button onclick="del(${x})">Apagar</button></div></div>`).join('')||'<p>Nenhuma entrega ainda.</p>';
+}
+async function add(){
+ const item={id:crypto.randomUUID(),store:$('store').value,fee:parseFloat($('fee').value.replace(',','.'))||0,customer:$('customer').value,address:$('address').value,km:parseFloat($('km').value.replace(',','.'))||0,status:'pending',created_at:new Date().toISOString()};
+ if(cloud){const {error}=await sb.from('deliveries').insert({user_id:user.id,fee_cents:Math.round(item.fee*100),store:item.store,customer:item.customer,address_raw:item.address,source:'manual',status:'pending'}); if(error){cloud=false;}}
+ items.unshift(item); if(!cloud)saveLocal(); render(); alert('Entrega salva!');
+}
+async function done(x){items[x].status='delivered'; if(cloud)await sb.from('deliveries').update({status:'delivered'}).eq('id',items[x].id); else saveLocal(); render();}
+async function del(x){if(cloud)await sb.from('deliveries').delete().eq('id',items[x].id); items.splice(x,1); if(!cloud)saveLocal(); render();}
+function exportCSV(){const csv='loja;taxa;cliente;endereco;km;status\n'+items.map(i=>[i.store,i.fee,i.customer,i.address,i.km||'',i.status].join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='entregas.csv';a.click();}
+async function login(){const {data,error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('pass').value});$('msg').textContent=error?error.message:'Entrando...';if(data.user)show(data.user);}
+async function signup(){const {data,error}=await sb.auth.signUp({email:$('email').value,password:$('pass').value});$('msg').textContent=error?error.message:(data.session?'Conta criada!':'Conta criada. Confirme o e-mail se o sistema pedir, depois entre.');if(data.user&&data.session)show(data.user);}
+async function logout(){await sb.auth.signOut();location.reload();}
+function show(u){user=u;$('auth').style.display='none';$('app').style.display='block';$('who').textContent=u.email;load();}
+$('photo').onchange=e=>{const f=e.target.files[0];if(f)$('preview').src=URL.createObjectURL(f);};
+sb.auth.getSession().then(({data})=>{if(data.session)show(data.session.user);});
+</script></body></html>
