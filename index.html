@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>Jogo de Tiro RA</title>
+<title>Voltrix Arena RA — Laser Tag</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#10161c;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -149,6 +149,20 @@
   #editDone{min-height:40px;padding:6px 18px;border-radius:999px;border:0;background:#ffcf3f;color:#241a00;font-weight:900;font-size:14px;cursor:pointer}
   body.editing .ctl{outline:2.5px dashed #ffcf3f;outline-offset:3px;touch-action:none}
   #err{position:fixed;left:10px;right:10px;bottom:10px;z-index:50;background:#7a1408;color:#fff;padding:10px 12px;border-radius:10px;font-size:13px;display:none;white-space:pre-wrap}
+  /* Voltrix Arena: modos, vida, lobby, tag card */
+  .modegrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+  .modebtn{min-height:58px;border-radius:14px;border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-weight:900;cursor:pointer;padding:6px}
+  .modebtn small{display:block;font-size:11px;color:#bcd3e2;margin-top:2px}
+  .modebtn.on{background:linear-gradient(180deg,#22d3ee,#0369a1);border-color:#a5f3fc;color:#fff}
+  .modebtn.on small{color:#e0f2fe}
+  #playersHud{position:fixed;left:12px;top:86px;z-index:10;background:rgba(8,12,18,.66);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:7px 10px;font-size:12.5px;font-weight:800;line-height:1.55;display:none;max-width:46vw}
+  #ownHp{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:10;width:min(340px,52vw);display:none;text-align:center;font-weight:900;text-shadow:0 2px 6px #000}
+  #ownHpBar{height:12px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.5);border-radius:99px;overflow:hidden}
+  #ownHpFill{height:100%;width:100%;background:linear-gradient(90deg,#22d3ee,#a3e635);transition:width .2s}
+  #tagCard{position:fixed;inset:0;z-index:18;display:none;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle,transparent 30%,rgba(220,38,38,.45))}
+  #tagCard div{background:rgba(8,12,18,.88);border:2px solid #ffcf3f;border-radius:18px;padding:18px 28px;font-size:26px;font-weight:900;text-align:center}
+  #mpLobby{text-align:left;font-size:13px;line-height:1.6;background:rgba(255,255,255,.07);border-radius:12px;padding:8px 12px;margin-top:8px;min-height:52px}
+  .teamrow{display:flex;gap:8px;margin-top:8px}.teamrow button{flex:1}
   @media (max-width:480px){
     #fireBtn{width:calc(104px*var(--btn-scale,1));height:calc(104px*var(--btn-scale,1));font-size:17px}
     #aimBtn{width:calc(76px*var(--btn-scale,1));height:calc(76px*var(--btn-scale,1))}
@@ -168,7 +182,7 @@
 <div id="hurt"></div>
 
 <div id="hud">
-  <div class="plate"><div class="label">MODO</div><div class="big" id="modeLabel">Parado · sem oponente</div></div>
+  <div class="plate"><div class="label">MODO</div><div class="big" id="modeLabel">VOLTRIX ARENA RA</div></div>
   <div class="spacer"></div>
   <button id="menuBtn">⏸ MENU</button>
   <button id="camRotBtn">↻ GIRAR CÂMERA</button>
@@ -178,8 +192,11 @@
 <div id="openSight" aria-hidden="true"><span class="n"></span><span class="s"></span><span class="w"></span><span class="e"></span><span class="dot"></span></div>
 <div id="hitmark"><span class="t"></span><span class="b"></span><span class="l"></span><span class="r"></span></div>
 <div id="toast"></div>
+<div id="playersHud"></div>
+<div id="ownHp"><div id="ownHpText">❤️ 500</div><div id="ownHpBar"><div id="ownHpFill"></div></div></div>
+<div id="tagCard"><div id="tagText">ACERTADO!</div></div>
 <div id="dirArrow">▶</div>
-<div id="hint" style="opacity:0">Cena parada, sem oponente — teste a SCAR, o red dot e os botões</div>
+<div id="hint" style="opacity:0">Aponte pro jogador de verdade na câmera e atire</div>
 
 <div id="ammo"><span class="n" id="ammoNum">55</span> <span class="of">/ ∞</span><div id="reloadBar"><div id="reloadFill"></div></div></div>
 
@@ -196,8 +213,13 @@
 
 <div class="overlay" id="startOv">
   <div class="card">
-    <h1>TIRO <span class="ra">RA</span> <span style="font-size:14px;color:#9fb8cc">protótipo</span></h1>
-    <p>Jogo na <b style="color:#ffcf3f">horizontal</b> e <b style="color:#ffcf3f">parado</b> por enquanto, sem oponente: suas armas fixas na tela, sem obstáculos na frente. Vire o celular de lado e teste os botões!</p>
+    <h1>⚡ VOLTRIX <span class="ra">ARENA RA</span></h1>
+    <p><b style="color:#ffcf3f">Laser tag na vida real:</b> a câmera mostra sua casa/quintal, o jogador de verdade aparece na sua frente e você atira nele. <b>Sem robô e sem boneco virtual no RA.</b> Cada um no seu celular, na mesma sala por código. Vida: <b>500</b>.</p>
+    <div class="modegrid" id="modeGrid">
+      <button class="modebtn on" data-mode="ffa">⚔️ TODOS CONTRA TODOS<small>2 a 4 jogadores</small></button>
+      <button class="modebtn" data-mode="teams">👥 EQUIPES 3x3<small>até 6 jogadores</small></button>
+      <button class="modebtn" data-mode="solo">🛸 SOLO DRONES<small>treino separado</small></button>
+    </div>
     <div class="rules">
       <span><b>MIRAR</b> abre a <b>red dot da arma</b> bem no centro</span>
       <span><b>ATIRAR</b> — segure para rajada</span>
@@ -207,10 +229,10 @@
       <span style="grid-column:1/-1;text-align:center">🔊 <b>Som real</b> da SCAR-H atirando e recarregando — volume alto ou fone!</span>
     </div>
     <div class="btnrow">
-      <button class="btn primary" id="camBtn">ATIVAR CÂMERA E JOGAR</button>
-      <button class="btn ghost" id="noCamBtn">JOGAR SEM CÂMERA</button>
+      <button class="btn primary" id="camBtn">📷 JOGAR NA CÂMERA REAL</button>
+      <button class="btn ghost" id="noCamBtn">TREINAR SEM CÂMERA</button>
     </div>
-    <button class="btn ghost" id="mpBtn">👥 MULTIPLAYER · CÓDIGO DE SALA</button>
+    <button class="btn ghost" id="mpBtn">👥 CRIAR / ENTRAR NA SALA</button>
     <div id="camStatus" role="status" aria-live="polite"></div>
   </div>
 </div>
@@ -240,11 +262,11 @@
 <div class="overlay" id="mpOv" style="display:none">
   <div class="card">
     <div class="mp-head">
-      <h1>👥 MULTI<span class="ra">PLAYER</span></h1>
+      <h1>⚡ SALA <span class="ra">VOLTRIX</span></h1>
       <div class="mp-status" id="mpStatus" style="margin:0">MULTIPLAYER · CÓDIGO DE SALA</div>
       <button class="btn primary" id="mpCloseBtn">VOLTAR</button>
     </div>
-    <p style="margin:4px 0">Você <b style="color:#ffcf3f">cria a sala</b>, recebe um <b style="color:#ffcf3f">código de 6 letras/números</b>, seu amigo digita no celular dele e vocês jogam <b style="color:#ffcf3f">um contra o outro</b>, sem login.</p>
+    <p style="margin:4px 0">Um <b style="color:#ffcf3f">cria a sala</b> e manda o código. Todos no <b style="color:#ffcf3f">mesmo lugar de verdade</b>, cada um no seu celular. Aponte a câmera pro jogador real e atire — <b>nenhum robô aparece na tela</b>.</p>
     <div class="mp-grid">
       <div>
         <div class="mp-code" id="mpCodeShow">------</div>
@@ -254,16 +276,24 @@
           <input id="mpCodeInput" maxlength="6" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala">
           <button class="btn ghost" id="mpJoinBtn" style="flex:1;margin-top:0">ENTRAR</button>
         </div>
+        <div class="teamrow" id="teamRow" style="display:none">
+          <button class="btn ghost" id="teamBlueBtn">🔵 TIME AZUL</button>
+          <button class="btn ghost" id="teamRedBtn">🔴 TIME VERMELHO</button>
+        </div>
+        <button class="btn primary" id="mpStartBtn" style="display:none">▶ INICIAR PARTIDA</button>
+        <button class="btn ghost" id="mpCalBtn">🎯 CALIBRAR: APONTE PRO OUTRO JOGADOR</button>
         <button class="btn ghost" id="mpLeaveBtn">SAIR DA SALA</button>
+        <div id="mpLobby">Ninguém na sala ainda.</div>
         <div id="mpMsg" role="status" aria-live="polite"></div>
       </div>
       <div>
         <ol class="mp-steps">
-          <li>Projeto <b>jogo-de-tiro-ra</b> no <b>Supabase</b> (Free, São Paulo) já criado e com a chave pública já ligada — liga os dois celulares em tempo real: sala, tiros e vida.</li>
-          <li><b>Publicar no plano grátis</b> (GitHub Pages ou Vercel) pra gerar o link que abre em qualquer celular.</li>
-          <li>Testar a primeira partida com um amigo: um cria a sala, o outro digita o código.</li>
+          <li><b>Todos contra todos:</b> 2 a 4 jogadores, último de pé vence.</li>
+          <li><b>Equipes:</b> até 6, 3x3. Escolha azul ou vermelho.</li>
+          <li>Antes de começar, fiquem <b>de frente um pro outro</b> e toquem em <b>CALIBRAR</b>. Depois podem se mover, chegar perto, ficar longe e se esconder atrás de objeto real.</li>
+          <li>O acerto é calculado pela <b>direção que cada celular está apontando</b> (bússola/giroscópio). Se o aparelho não der bússola, calibre de novo.</li>
         </ol>
-        <p style="font-size:12px;color:#8fa9bd;margin:4px 0 0">Sem login: um cria a sala, o outro digita o código. SCAR, pistola antiga 3D, mira e botões são os mesmos.</p>
+        <p style="font-size:12px;color:#8fa9bd;margin:4px 0 0">Sem login. SCAR, red dot, pistola e botões aprovados continuam iguais. Jogue em local privado e seguro, sem correr olhando pra tela.</p>
       </div>
     </div>
   </div>
@@ -1091,13 +1121,13 @@ var WEAPONS={
   scar:{id:'scar',label:'SCAR',mag:55,ammo:55,interval:0.13,semi:false,
     hip:GUN_HIP,ads:GUN_ADS,hipRotY:null,rollHip:null,baseRotX:null,
     recoilRot:0.06,recoilZ:0.05,shake:0.16,flash:1,spreadHip:0.012,spreadAds:0.0015,
-    dmgBody:34,dmgHead:60,reloadTime:2.1,muzzle:null,
+    dmgBody:25,dmgHead:50,reloadTime:2.1,muzzle:null,
     toast:'SCAR na mão! 55 tiros, segure pra rajada'},
   pistol:{id:'pistol',label:'PISTOLA ANTIGA',mag:8,ammo:8,interval:0.3,semi:true,
     hip:new THREE.Vector3(0.3,-0.21,-0.66),ads:new THREE.Vector3(0,-0.148,-0.76),
     hipRotY:0.16,rollHip:0.04,baseRotX:0,
     recoilRot:0.17,recoilZ:0.09,shake:0.24,flash:0.78,spreadHip:0.02,spreadAds:0.002,
-    dmgBody:45,dmgHead:80,reloadTime:1.7,muzzle:new THREE.Vector3(0,0.065,-0.41),
+    dmgBody:45,dmgHead:90,reloadTime:1.7,muzzle:new THREE.Vector3(0,0.065,-0.41),
     toast:'Pistola antiga na mão! 8 tiros, um por toque'}
 };
 var currentWeapon='scar';
@@ -1570,9 +1600,9 @@ var G={
   playing:false,paused:false,over:false,
   /* 55 tiros direto no carregador; reserva infinita pra recarregar
      quantas vezes quiser (a recarga sempre volta pros 55) */
-  hp:100,ammo:55,mag:55,reserve:Infinity,reloading:false,reloadT:0,autoReload:true,
+  hp:500,maxHp:500,alive:true,kills:0,mode:'ffa',solo:false,ammo:55,mag:55,reserve:Infinity,reloading:false,reloadT:0,autoReload:true,
   score:0,round:1,aiming:false,firing:false,triggerShot:false,lastShot:0,
-  enemyHp:100,enemyMax:100,lastHurt:-99,shake:0,recoil:0,time:0
+  enemyHp:500,enemyMax:500,lastHurt:-99,shake:0,recoil:0,time:0
 };
 var E={state:'stand',t:0,cover:2,from:null,to:null,lean:0,shotsLeft:0,shotT:0,deadT:0};
 var yaw=0,pitch=0,targetYaw=0,targetPitch=0;
@@ -1584,6 +1614,9 @@ function toast(msg,ms){
 }
 function updateHUD(){
   var a=$('ammoNum'); a.textContent=G.ammo;
+  var oh=$('ownHp'); if(oh){oh.style.display=(G.playing&&(MP.started||G.solo))?'block':'none';
+    $('ownHpText').textContent='❤️ '+Math.max(0,Math.round(G.hp))+' / '+G.maxHp;
+    $('ownHpFill').style.width=clamp(G.hp/G.maxHp*100,0,100)+'%';}
   a.className='n'+(G.ammo<=Math.max(2,G.mag*0.15)?' low':'');
 }
 function placeEnemyAtCover(i){
@@ -1594,7 +1627,7 @@ function placeEnemyAtCover(i){
   enemyBody.rotation.set(0,0,0);
 }
 function newRound(first){
-  G.enemyMax=100+(G.round-1)*35;
+  G.enemyMax=500;
   G.enemyHp=G.enemyMax;
   WEAPONS.scar.ammo=WEAPONS.scar.mag; WEAPONS.pistol.ammo=WEAPONS.pistol.mag;
   G.ammo=G.mag; G.reloading=false;
@@ -1605,7 +1638,7 @@ function newRound(first){
   updateHUD();
 }
 function resetGame(){
-  G.hp=100;G.score=0;G.round=1;G.over=false;G.aiming=false;
+  G.hp=G.maxHp;G.alive=true;G.kills=0;G.score=0;G.round=1;G.over=false;G.aiming=false;
   $('aimBtn').classList.remove('on'); document.body.classList.remove('aiming');
   newRound(true); updateHUD();
 }
@@ -1753,7 +1786,7 @@ function shoot(){
   raycaster.set(camera.position,dir);
   raycaster.far=60;
   var targets=[];
-  if(enemy.visible&&E.state!=='dead')enemyBody.traverse(function(o){if(o.isMesh)targets.push(o);});
+  targets=droneTargets();
   var hits=raycaster.intersectObjects(targets,false);
   var end=camera.position.clone().add(dir.clone().multiplyScalar(40));
   /* a bala bate na parede/chao do cenario: faisca, poeira e marquinha */
@@ -1771,32 +1804,14 @@ function shoot(){
   }
   if(hits.length&&hits[0].distance<=roomDist){
     var h=hits[0]; end=h.point;
-    if(h.object.userData.enemy){
-      var head=!!h.object.userData.head;
-      var dmg=head?w.dmgHead:w.dmgBody;
-      G.enemyHp-=dmg; MP.lastShot={hit:true,head:head,dmg:dmg};
-      var pts=head?150:60; G.score+=pts;
-      burst(h.point,head?0xffcf3f:0xff5a3c,head?16:10,2.2);
+    if(h.object.userData.droneRef){
+      damageDrone(h.object.userData.droneRef,w.dmgBody,h.point);
       var hm=$('hitmark'); hm.style.opacity=1;
-      hm.querySelectorAll('span').forEach(function(s){s.style.background=head?'#ffcf3f':'#ffffff';});
       setTimeout(function(){hm.style.opacity=0;},180);
-      if(head){sfx.head();toast('HEADSHOT! +'+pts,1300);}else sfx.hit();
-      buzz(head?60:35);
-      if(G.enemyHp<=0){
-        G.score+=300; sfx.win(); buzz([60,40,90]);
-        toast('OPONENTE DERRUBADO! +300',2100);
-        E.state='dead'; E.deadT=0;
-        burst(h.point,0xffcf3f,26,3);
-      }else{
-        E.prevY=enemyBody.position.y;
-        if(E.state!=='move')setState('hit',0.32);
-        enemyBody.rotation.z=(Math.random()<0.5?-1:1)*0.14;
-        setTimeout(function(){enemyBody.rotation.z=0;},200);
-      }
     }
   }
   /* bala tracante brilhante do cano ate o alvo + capsula e fumacinha */
-  tracer(muzzleW,end,0xffb03a,impactNormal);
+  tracer(muzzleW,end,MP.started?0x22d3ee:0xffb03a,impactNormal);
   ejectCasing();
   muzzleSmoke(muzzleW,dir);
   mpSendShot();
@@ -2036,7 +2051,7 @@ $('aimBtn').addEventListener('click',function(){
   tone(G.aiming?700:500,G.aiming?900:400,0.07,0.08,'sine');
 });
 $('reloadBtn').addEventListener('click',function(){audio();reload();});
-$('againBtn').addEventListener('click',function(){if(mpRematch())return;$('endOv').style.display='none';resetGame();G.playing=true;document.body.classList.add('playing');});
+$('againBtn').addEventListener('click',function(){if(mpRematch())return;$('endOv').style.display='none';resetGame();G.playing=true;document.body.classList.add('playing');if(G.solo)startSolo();});
 
 /* Sem arrastar a tela: a mira só se move virando o celular (giroscópio).
    Teclas ficam só como apoio no computador, sem girar a câmera. */
@@ -2052,7 +2067,12 @@ window.addEventListener('keyup',function(e){
 
 /* gyroscope look: VR-style, phone movement is the ONLY way to look around */
 var gyroQuat=null, gyroYawOffset=null, gyroListening=false;
+var compassHeading=null, aimPitchDeg=0;
 function onOrientation(e){
+  if(typeof e.webkitCompassHeading==='number')compassHeading=e.webkitCompassHeading;
+  else if(e.absolute&&e.alpha!=null)compassHeading=(360-e.alpha)%360;
+  else if(e.alpha!=null&&compassHeading===null)compassHeading=(360-e.alpha)%360;
+  if(e.beta!=null)aimPitchDeg=e.beta-90;
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
   var alpha=THREE.MathUtils.degToRad(e.alpha);
   var beta=THREE.MathUtils.degToRad(e.beta);
@@ -2112,12 +2132,13 @@ $('camRotBtn').addEventListener('click',function(){
 
 /* ---------- start / camera ---------- */
 function beginGame(){
+  enableGyro();
   $('startOv').style.display='none';
   G.playing=true; G.paused=false;
   document.body.classList.add('playing'); document.body.classList.remove('paused');
   gyroYawOffset=null; gyroQuat=null; gyroOn=false; yaw=0; pitch=0; targetYaw=0; targetPitch=0;
   resetGame();
-  toast(camOn?'Câmera ligada! SCAR na mão — ⇄ TROCAR pega a pistola antiga':'SCAR na mão! MIRAR abre a red dot · ⇄ TROCAR pega a pistola antiga',2800);
+  toast(camOn?'Câmera real ligada! Aponte pro jogador de verdade':'Treino sem câmera',2800);
   $('hint').style.transition='opacity .6s';$('hint').style.opacity=1;setTimeout(function(){$('hint').style.opacity=0;},5000);
 }
 function startGame(withCamera){
@@ -2131,15 +2152,15 @@ function startGame(withCamera){
      camera nem existia. */
   enableCamera(function(ok){if(ok)beginGame();});
 }
-$('camBtn').addEventListener('click',function(){startGame(true);});
-$('noCamBtn').addEventListener('click',function(){startGame(false);});
+$('camBtn').addEventListener('click',function(){startGame(true);if(G.mode==='solo')setTimeout(startSolo,600);});
+$('noCamBtn').addEventListener('click',function(){startGame(false);if(G.mode==='solo')startSolo();});
 
 function gameOver(){
   G.over=true; G.firing=false;
   mpSendDied();
   sfx.lose(); buzz([90,60,140]);
   $('endTitle').textContent='VOCÊ CAIU!';
-  $('endText').textContent='O oponente venceu na rodada '+G.round+'. Você fez '+G.score+' pontos. Recarrega e tenta de novo, mestre!';
+  $('endText').textContent='Sua vida zerou. Pontos: '+G.score+' · Eliminações: '+G.kills+'.';
   setTimeout(function(){$('endOv').style.display='flex';},700);
 }
 
@@ -2367,264 +2388,316 @@ function stageLocal(clientX,clientY){
   });
 });
 
-/* ---------- MULTIPLAYER: sala de 6 caracteres via Supabase Realtime ----------
-   Um cria a sala, o outro digita o codigo. Cada sala e um canal
-   "sala-{codigo}": presenca mostra quem entrou; broadcast leva tiro,
-   acerto/dano, vida, arma e mira. Sem login, sem tabela no banco.
-   Configuracao publica em config.js (URL + chave anon do projeto
-   jogo-de-tiro-ra). Nunca usar a chave service_role no site. */
+/* ---------- VOLTRIX ARENA RA: jogador real, sem robo no RA ----------
+   Pegada laser tag: a camera mostra o lugar real e o jogador de
+   verdade. NENHUM avatar/boneco virtual aparece no multiplayer.
+   Cada celular e arma e alvo: o tiro leva a direcao da bussola/
+   giroscopio de quem atirou; o celular atingido confere se aquela
+   direcao aponta pra ele (calibracao de frente um pro outro).
+   Modos: FFA 2-4, Equipes 3x3 ate 6. Solo drones e separado. */
 var MP={
   published:true, roomCode:null, channel:null, client:null,
   id:'j'+Math.random().toString(36).slice(2,10),
   name:'Jogador', host:false, connected:false, started:false,
-  opp:null, oppState:{yaw:0,pitch:0,weapon:'scar',hp:100,aiming:false},
-  lastShot:null, diedSent:false, timers:[],
+  mode:'ffa', team:'blue', players:{}, lastShot:null, diedSent:false,
+  timers:[], calibOffset:0, calibrated:false,
   alphabet:'ABCDEFGHJKMNPQRSTUVWXYZ23456789',
-  generate:function(){
-    var code='';
-    for(var i=0;i<6;i++)code+=this.alphabet[Math.floor(Math.random()*this.alphabet.length)];
-    return code;
-  },
+  generate:function(){var c='';for(var i=0;i<6;i++)c+=this.alphabet[Math.floor(Math.random()*this.alphabet.length)];return c;},
   normalize:function(s){return (s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');},
-  isValid:function(s){
-    s=this.normalize(s);
-    if(s.length!==6)return false;
-    for(var i=0;i<6;i++)if(this.alphabet.indexOf(s[i])<0)return false;
-    return true;
-  }
+  isValid:function(s){s=this.normalize(s);if(s.length!==6)return false;
+    for(var i=0;i<6;i++)if(this.alphabet.indexOf(s[i])<0)return false;return true;},
+  capacity:function(){return this.mode==='teams'?6:4;}
 };
-function mpShowMsg(msg){
-  var m=$('mpMsg'); m.textContent=msg; m.style.display='block';
+function mpShowMsg(m){var e=$('mpMsg');e.textContent=m;e.style.display='block';}
+function mpConfigOk(){var c=window.MP_CONFIG||{};
+  return !!(c.SUPABASE_URL&&c.SUPABASE_ANON_KEY&&c.SUPABASE_ANON_KEY.indexOf('COLE_AQUI')!==0&&window.supabase);}
+function mpModeLabel(){return MP.mode==='teams'?'EQUIPES 3x3':'TODOS CONTRA TODOS';}
+function mpSetStatus(t){var e=$('mpStatus');if(e)e.textContent=t;
+  var ml=$('modeLabel');if(ml)ml.textContent=MP.roomCode?(mpModeLabel()+' · '+MP.roomCode):'VOLTRIX ARENA RA';}
+function mpSend(ev,p){if(!MP.channel||!MP.connected)return;p=p||{};p.from=MP.id;
+  MP.channel.send({type:'broadcast',event:ev,payload:p});}
+function mpHeading(){if(compassHeading==null)return null;
+  return ((compassHeading+MP.calibOffset)%360+360)%360;}
+function angDiff(a,b){var d=Math.abs(a-b)%360;return d>180?360-d:d;}
+function mpPlayerList(){return Object.keys(MP.players).map(function(k){return MP.players[k];});}
+function mpRenderLobby(){
+  var list=mpPlayerList(), el=$('mpLobby');
+  if(el){
+    if(!list.length)el.innerHTML='Ninguém na sala ainda.';
+    else el.innerHTML='<b>'+mpModeLabel()+' · '+list.length+'/'+MP.capacity()+'</b><br>'+list.map(function(p){
+      var dot=MP.mode==='teams'?(p.team==='red'?'🔴':'🔵'):'⚡';
+      return dot+' '+p.name+(p.id===MP.id?' (você)':'')+(p.host?' · dono da sala':'')+
+        (MP.started?' · ❤️ '+Math.max(0,Math.round(p.hp==null?500:p.hp))+(p.alive===false?' · fora':''):'');
+    }).join('<br>');
+  }
+  var hud=$('playersHud');
+  if(hud){hud.style.display=MP.started?'block':'none';
+    hud.innerHTML=list.map(function(p){
+      var dot=MP.mode==='teams'?(p.team==='red'?'🔴':'🔵'):'⚡';
+      return dot+' '+p.name+' ❤️'+Math.max(0,Math.round(p.hp==null?500:p.hp));}).join('<br>');}
+  $('teamRow').style.display=(MP.mode==='teams'&&MP.roomCode)?'flex':'none';
+  $('mpStartBtn').style.display=(MP.host&&MP.connected&&list.length>=2)?'block':'none';
+  $('mpStartBtn').textContent=MP.started?'↻ REINICIAR PARTIDA':'▶ INICIAR PARTIDA ('+list.length+' jogadores)';
 }
-function mpConfigOk(){
-  var c=window.MP_CONFIG||{};
-  return !!(c.SUPABASE_URL&&c.SUPABASE_ANON_KEY&&
-    c.SUPABASE_ANON_KEY.indexOf('COLE_AQUI')!==0&&window.supabase);
-}
-function mpSetStatus(txt){
-  var el=$('mpStatus'); if(el)el.textContent=txt;
-  var ml=$('modeLabel');
-  if(ml)ml.textContent=MP.roomCode?('MULTIPLAYER · SALA '+MP.roomCode):'Parado · sem oponente';
-}
-function mpSend(event,payload){
+function mpTrack(){
   if(!MP.channel||!MP.connected)return;
-  payload=payload||{}; payload.from=MP.id;
-  MP.channel.send({type:'broadcast',event:event,payload:payload});
-}
-function mpShowOpponent(){
-  enemy.position.set(0,0,-7);
-  enemy.lookAt(0,1.2,0);
-  enemyBody.rotation.set(0,0,0);
-  enemyBody.position.set(0,0,0);
-  enemy.visible=true; hpBar.visible=true;
-  E.state='stand';
-  mpUpdateHpBar();
-}
-function mpUpdateHpBar(){
-  var k=clamp(G.enemyHp/100,0,1);
-  hpFg.scale.x=Math.max(k,0.001);
-  hpFg.position.x=-0.45*(1-k);
-  hpBar.quaternion.copy(camera.quaternion);
+  MP.channel.track({id:MP.id,name:MP.name,host:MP.host,mode:MP.mode,team:MP.team,
+    hp:Math.max(0,Math.round(G.hp)),alive:G.alive,score:G.score,kills:G.kills,at:Date.now()});
 }
 function mpStartMatch(){
-  if(MP.started)return;
-  MP.started=true; MP.diedSent=false;
-  $('mpOv').style.display='none';
-  $('pauseOv').style.display='none'; G.paused=false;
+  MP.started=true;MP.diedSent=false;G.solo=false;
+  enemy.visible=false;hpBar.visible=false;hideDrones();
+  $('mpOv').style.display='none';$('pauseOv').style.display='none';G.paused=false;
   document.body.classList.remove('paused');
-  if(!G.playing){startGame(false);}
-  resetGame(); G.playing=true; G.over=false;
-  $('endOv').style.display='none';
-  G.enemyHp=100; G.enemyMax=100;
-  mpShowOpponent();
-  mpSetStatus('NA SALA '+MP.roomCode+' · VALENDO!');
-  toast('👥 '+(MP.opp&&MP.opp.name?MP.opp.name:'Seu amigo')+' entrou! VALENDO — atira nele!',3200);
-  buzz([40,40,80]);
+  if(!G.playing){beginGame();}
+  resetGame();G.playing=true;G.over=false;$('endOv').style.display='none';
+  enemy.visible=false;hpBar.visible=false;
+  mpSetStatus('VALENDO · '+mpModeLabel());
+  toast('⚡ VALENDO! Aponte pro jogador de verdade e atire!',3200);buzz([40,40,80]);
+  mpTrack();mpRenderLobby();updateHUD();
 }
-function mpResetMatch(fromRematch){
-  MP.diedSent=false; MP.started=true;
-  $('endOv').style.display='none';
-  resetGame(); G.playing=true; G.over=false;
-  G.enemyHp=100; G.enemyMax=100;
-  mpShowOpponent();
-  toast(fromRematch?'🔁 Revanche! VALENDO de novo!':'VALENDO!',2400);
+function mpCheckEnd(){
+  if(!MP.started)return;
+  var alive=mpPlayerList().filter(function(p){return p.alive!==false&&(p.hp==null||p.hp>0);});
+  var iAmAlive=G.alive&&G.hp>0;
+  if(MP.mode==='teams'){
+    var blue=alive.filter(function(p){return p.team!=='red';}).length;
+    var red=alive.filter(function(p){return p.team==='red';}).length;
+    if(blue===0||red===0){
+      var winTeam=blue>0?'blue':'red', iWon=(MP.team===winTeam);
+      mpEnd(iWon?'🏆 SEU TIME VENCEU!':'💥 O OUTRO TIME VENCEU',
+        (winTeam==='blue'?'🔵 Time Azul':'🔴 Time Vermelho')+' venceu. Pontos: '+G.score+' · Eliminações: '+G.kills);
+    }
+  }else if(alive.length<=1&&mpPlayerList().length>=2){
+    var winner=alive[0];
+    mpEnd(iAmAlive?'🏆 VOCÊ VENCEU!':'🏆 '+(winner?winner.name:'Alguém')+' VENCEU',
+      'Último de pé no Todos contra Todos. Pontos: '+G.score+' · Eliminações: '+G.kills);
+  }
+}
+function mpEnd(title,text){
+  if(G.over)return;G.over=true;G.firing=false;
+  $('endTitle').textContent=title;$('endText').textContent=text;
+  setTimeout(function(){$('endOv').style.display='flex';},600);
+  sfx.win();buzz([60,40,90]);
 }
 function mpOnPresence(){
   if(!MP.channel)return;
-  var state=MP.channel.presenceState();
-  var people=[];
-  Object.keys(state).forEach(function(k){
-    (state[k]||[]).forEach(function(p){people.push(p);});
-  });
-  var others=people.filter(function(p){return p.id!==MP.id;});
-  if(others.length>1&&!MP.host){
-    mpShowMsg('Essa sala já tem 2 jogadores. Confere o código ou cria outra sala.');
-    mpLeave(true); return;
+  var state=MP.channel.presenceState(), people=[];
+  Object.keys(state).forEach(function(k){(state[k]||[]).forEach(function(p){people.push(p);});});
+  var hostP=people.filter(function(p){return p.host;})[0];
+  if(hostP&&hostP.mode&&!MP.host){MP.mode=hostP.mode;G.mode=MP.mode;syncModeButtons();}
+  if(people.length>MP.capacity()&&!MP.host){
+    mpShowMsg('Essa sala já está cheia ('+MP.capacity()+' jogadores). Cria outra sala.');
+    mpLeave(false);return;
   }
-  if(others.length>=1){
-    var wasAlone=!MP.opp;
-    MP.opp=others[0];
-    if(wasAlone)mpStartMatch();
-  }else if(MP.opp){
-    MP.opp=null; MP.started=false;
-    enemy.visible=false; hpBar.visible=false;
-    mpSetStatus('NA SALA '+MP.roomCode+' · ESPERANDO AMIGO');
-    toast('Seu amigo saiu da sala. Manda o código '+MP.roomCode+' pra ele voltar.',3200);
-  }
+  MP.players={};
+  people.forEach(function(p){MP.players[p.id]=p;});
+  if(!MP.players[MP.id])MP.players[MP.id]={id:MP.id,name:MP.name,host:MP.host,team:MP.team,hp:G.hp,alive:G.alive};
+  mpRenderLobby();
+  if(MP.started)mpCheckEnd();
 }
 function mpConnect(code,host){
-  if(!mpConfigOk()){
-    mpShowMsg('Não consegui carregar a conexão da sala. Confere a internet e tenta de novo.');
-    return;
-  }
+  if(!mpConfigOk()){mpShowMsg('Não consegui carregar a conexão da sala. Confere a internet e tenta de novo.');return;}
   mpLeave(true);
-  MP.roomCode=code; MP.host=host; MP.started=false; MP.opp=null;
+  MP.roomCode=code;MP.host=host;MP.started=false;MP.players={};
+  MP.mode=G.mode==='teams'?'teams':'ffa';
   MP.name=(($('mpNameInput').value||'').trim().slice(0,16))||'Jogador';
-  $('mpCodeShow').textContent=code;
-  $('mpCodeInput').value=code;
+  $('mpCodeShow').textContent=code;$('mpCodeInput').value=code;
   mpSetStatus('CONECTANDO NA SALA '+code+'…');
-  mpShowMsg(host
-    ?'Sala criada! Manda o código '+code+' pro seu amigo digitar no celular dele. Esperando ele entrar…'
-    :'Entrando na sala '+code+'…');
+  mpShowMsg(host?'Sala criada ('+mpModeLabel()+')! Manda o código '+code+' pros amigos. Quando todos entrarem, toque INICIAR PARTIDA.'
+                 :'Entrando na sala '+code+'…');
   var cfg=window.MP_CONFIG;
   MP.client=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
-  var ch=MP.client.channel('sala-'+code,{
-    config:{broadcast:{self:false},presence:{key:MP.id}}
-  });
+  var ch=MP.client.channel('sala-'+code,{config:{broadcast:{self:false},presence:{key:MP.id}}});
   MP.channel=ch;
   ch.on('presence',{event:'sync'},mpOnPresence);
   ch.on('broadcast',{event:'shot'},function(m){mpOnShot(m.payload||{});});
-  ch.on('broadcast',{event:'state'},function(m){
-    var p=m.payload||{}; if(p.from===MP.id)return;
-    MP.oppState=p;
-    if(typeof p.hp==='number'){G.enemyHp=p.hp;mpUpdateHpBar();}
-  });
-  ch.on('broadcast',{event:'died'},function(m){
-    var p=m.payload||{}; if(p.from===MP.id)return;
-    G.enemyHp=0; mpUpdateHpBar();
-    E.state='dead'; E.deadT=0;
-    G.score+=300; sfx.win(); buzz([60,40,90]);
-    $('endTitle').textContent='🏆 VOCÊ VENCEU!';
-    $('endText').textContent='Você derrubou '+(MP.opp&&MP.opp.name?MP.opp.name:'seu amigo')+' na sala '+MP.roomCode+'! Pontos: '+G.score+'. Toca em JOGAR DE NOVO pra revanche.';
-    setTimeout(function(){$('endOv').style.display='flex';},700);
-  });
-  ch.on('broadcast',{event:'rematch'},function(m){
-    var p=m.payload||{}; if(p.from===MP.id)return;
-    mpResetMatch(true);
-  });
+  ch.on('broadcast',{event:'hitack'},function(m){var p=m.payload||{};if(p.from===MP.id||p.target!==MP.id)return;
+    G.score+=p.killed?300:60;if(p.killed)G.kills++;
+    toast(p.killed?'💥 ELIMINOU '+p.victimName+'! +300':'🎯 ACERTOU '+p.victimName+'! +60',1500);
+    sfx.hit();buzz(p.killed?[60,40,90]:35);mpTrack();});
+  ch.on('broadcast',{event:'start'},function(m){var p=m.payload||{};if(p.from===MP.id)return;
+    if(p.mode){MP.mode=p.mode;G.mode=p.mode;syncModeButtons();}mpStartMatch();});
+  ch.on('broadcast',{event:'state'},function(m){var p=m.payload||{};if(p.from===MP.id)return;
+    if(MP.players[p.from]){MP.players[p.from].hp=p.hp;MP.players[p.from].alive=p.alive;
+      MP.players[p.from].team=p.team;MP.players[p.from].score=p.score;MP.players[p.from].kills=p.kills;}
+    mpRenderLobby();});
   ch.subscribe(function(status){
-    if(status==='SUBSCRIBED'){
-      MP.connected=true;
-      ch.track({id:MP.id,name:MP.name,host:host,at:Date.now()});
-      mpSetStatus('NA SALA '+code+' · ESPERANDO AMIGO');
-      mpStartTimers();
-    }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
-      MP.connected=false;
-      mpShowMsg('Não consegui conectar na sala. Confere a internet e tenta de novo.');
-      mpSetStatus('SEM CONEXÃO');
-    }
+    if(status==='SUBSCRIBED'){MP.connected=true;mpTrack();
+      mpSetStatus('NA SALA '+code+' · '+mpModeLabel());mpStartTimers();mpRenderLobby();}
+    else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){MP.connected=false;
+      mpShowMsg('Não consegui conectar na sala. Confere a internet e tenta de novo.');mpSetStatus('SEM CONEXÃO');}
   });
 }
 function mpStartTimers(){
   mpStopTimers();
-  /* mira/arma/vida do amigo, 6x por segundo (leve no plano grátis) */
-  MP.timers.push(setInterval(function(){
-    if(!MP.connected)return;
-    mpSend('state',{yaw:yaw,pitch:pitch,weapon:currentWeapon,
-      hp:Math.max(0,Math.round(G.hp)),aiming:G.aiming});
-  },160));
-  /* avatar do amigo balança conforme a mira dele */
-  MP.timers.push(setInterval(function(){
-    if(!MP.started||!enemy.visible)return;
-    var tx=clamp(-MP.oppState.yaw*1.6,-1.4,1.4);
-    enemyBody.position.x+=(tx-enemyBody.position.x)*0.25;
-    var ty=MP.oppState.aiming?-0.14:Math.sin(G.time*2.2)*0.03;
-    enemyBody.position.y+=(ty-enemyBody.position.y)*0.25;
-    enemyBody.rotation.z=Math.sin(G.time*2.1)*0.02;
-    mpUpdateHpBar();
-  },50));
+  MP.timers.push(setInterval(function(){if(!MP.connected)return;
+    mpSend('state',{hp:Math.max(0,Math.round(G.hp)),alive:G.alive,team:MP.team,score:G.score,kills:G.kills});
+  },500));
 }
-function mpStopTimers(){
-  MP.timers.forEach(function(t){clearInterval(t);});
-  MP.timers=[];
-}
+function mpStopTimers(){MP.timers.forEach(function(t){clearInterval(t);});MP.timers=[];}
 function mpLeave(silent){
   mpStopTimers();
-  if(MP.channel){
-    try{MP.channel.untrack();}catch(e){}
-    try{MP.client&&MP.client.removeChannel(MP.channel);}catch(e){}
-  }
-  MP.channel=null; MP.connected=false; MP.started=false; MP.opp=null;
-  if(!silent){
-    MP.roomCode=null;
-    enemy.visible=false; hpBar.visible=false;
-    $('mpCodeShow').textContent='------';
-    mpSetStatus('MULTIPLAYER · CÓDIGO DE SALA');
-    mpShowMsg('Você saiu da sala.');
-  }
+  if(MP.channel){try{MP.channel.untrack();}catch(e){}
+    try{MP.client&&MP.client.removeChannel(MP.channel);}catch(e){}}
+  MP.channel=null;MP.connected=false;MP.started=false;MP.players={};
+  enemy.visible=false;hpBar.visible=false;
+  if(!silent){MP.roomCode=null;$('mpCodeShow').textContent='------';
+    mpSetStatus('VOLTRIX ARENA RA');mpShowMsg('Você saiu da sala.');mpRenderLobby();updateHUD();}
 }
-/* chamado no fim de cada tiro meu (hook dentro de shoot) */
+/* tiro meu: leva direcao da bussola; quem estiver naquela direcao
+   (e de frente pra mim) registra o acerto no celular dele */
 function mpSendShot(){
-  if(!MP.connected||!MP.started)return;
-  var s=MP.lastShot||{hit:false,head:false,dmg:0};
-  mpSend('shot',{weapon:currentWeapon,hit:!!s.hit,head:!!s.head,
-    dmg:s.hit?s.dmg:0,hp:Math.max(0,Math.round(G.hp))});
+  if(!MP.connected||!MP.started||!G.alive)return;
+  var w=curW();
+  mpSend('shot',{weapon:currentWeapon,heading:mpHeading(),pitch:aimPitchDeg,
+    aiming:G.aiming,dmg:w.dmgBody,name:MP.name,team:MP.team});
   MP.lastShot=null;
 }
 function mpOnShot(p){
-  if(p.from===MP.id||!MP.started||G.over)return;
-  sfx.enemyShoot(); buzz(25);
-  var from=new THREE.Vector3();
-  enemyParts.muzzle.getWorldPosition(from);
-  var to=p.hit
-    ?new THREE.Vector3(rand(-0.25,0.25),1.6+rand(-0.2,0.2),0)
-    :new THREE.Vector3((Math.random()<0.5?-1:1)*rand(0.9,1.8),1.6+rand(-0.5,0.7),0);
-  tracer(from,to,0xff9a6a);
-  burst(from,0xffc94d,5,1.4);
-  if(p.hit&&p.dmg>0){
-    G.hp-=p.dmg; G.lastHurt=G.time; G.shake=reduced?0.15:0.5;
-    $('hurt').style.opacity=1;
-    setTimeout(function(){$('hurt').style.opacity=0;},220);
-    sfx.hurt(); buzz(70);
-    toast((p.head?'HEADSHOT! ':'Você foi atingido! ')+'-'+p.dmg,1100);
-    updateHUD();
-    if(G.hp<=0)gameOver();
+  if(p.from===MP.id||!MP.started||G.over||!G.alive)return;
+  if(MP.mode==='teams'&&p.team===MP.team)return; /* fogo amigo desligado */
+  sfx.enemyShoot();buzz(18);
+  var myH=mpHeading();
+  var hit=false;
+  if(p.heading!=null&&myH!=null){
+    /* ele aponta pra mim quando a direcao dele e oposta a minha
+       (estamos de frente) dentro da janela da mira */
+    var tol=p.aiming?13:20;
+    hit=angDiff(p.heading,(myH+180)%360)<=tol&&Math.abs((p.pitch||0)-aimPitchDeg)<=38;
+  }else{
+    /* sem bussola neste aparelho: nao inventa acerto */
+    hit=false;
   }
+  if(!hit)return;
+  var dmg=p.dmg||25;
+  G.hp-=dmg;G.lastHurt=G.time;G.shake=reduced?0.15:0.5;
+  $('hurt').style.opacity=1;setTimeout(function(){$('hurt').style.opacity=0;},220);
+  var tc=$('tagCard');$('tagText').innerHTML='🎯 '+(p.name||'Jogador')+' te acertou!<br><small>-'+dmg+' · ❤️ '+Math.max(0,Math.round(G.hp))+'</small>';
+  tc.style.display='flex';setTimeout(function(){tc.style.display='none';},900);
+  sfx.hurt();buzz(70);updateHUD();
+  var killed=G.hp<=0;
+  mpSend('hitack',{target:p.from,victimName:MP.name,killed:killed,hp:Math.max(0,Math.round(G.hp))});
+  if(killed){G.alive=false;mpTrack();
+    mpEnd('💥 VOCÊ CAIU!',(p.name||'Um jogador')+' te eliminou. Pontos: '+G.score+' · Eliminações: '+G.kills+'. Espera a próxima partida.');
+    mpSend('state',{hp:0,alive:false,team:MP.team,score:G.score,kills:G.kills});
+  }else mpTrack();
 }
-/* chamado por gameOver (hook) */
-function mpSendDied(){
-  if(!MP.connected||!MP.started||MP.diedSent)return;
-  MP.diedSent=true;
-  mpSend('died',{hp:0});
-}
-/* chamado pelo botão JOGAR DE NOVO (hook) */
+function mpSendDied(){/* morte ja vai no hitack/state */}
 function mpRematch(){
   if(!MP.connected)return false;
-  mpSend('rematch',{});
-  mpResetMatch(true);
+  if(MP.host){mpSend('start',{mode:MP.mode});mpStartMatch();}
+  else toast('Espera o dono da sala iniciar a revanche',2000);
   return true;
 }
-function openMp(){audio();$('mpOv').style.display='flex';}
+function syncModeButtons(){
+  document.querySelectorAll('#modeGrid .modebtn').forEach(function(b){
+    b.classList.toggle('on',b.dataset.mode===G.mode);});
+}
+document.querySelectorAll('#modeGrid .modebtn').forEach(function(b){
+  b.addEventListener('click',function(){audio();G.mode=b.dataset.mode;MP.mode=G.mode;
+    G.solo=(G.mode==='solo');syncModeButtons();
+    toast(G.mode==='ffa'?'⚔️ Todos contra todos · 2 a 4 jogadores':
+          G.mode==='teams'?'👥 Equipes 3x3 · até 6 jogadores':'🛸 Solo drones · treino separado',1800);});
+});
+function openMp(){audio();enableGyro();
+  if(G.mode==='solo'){G.mode='ffa';MP.mode='ffa';syncModeButtons();}
+  $('mpOv').style.display='flex';mpRenderLobby();}
 $('mpBtn').addEventListener('click',openMp);
 $('mpBtnPause').addEventListener('click',openMp);
 $('mpCloseBtn').addEventListener('click',function(){$('mpOv').style.display='none';});
-$('mpGenBtn').addEventListener('click',function(){
-  audio(); buzz(20);
-  mpConnect(MP.generate(),true);
-});
-$('mpCodeInput').addEventListener('input',function(){
-  this.value=MP.normalize(this.value).slice(0,6);
-});
-$('mpJoinBtn').addEventListener('click',function(){
-  audio();
+$('mpGenBtn').addEventListener('click',function(){audio();buzz(20);mpConnect(MP.generate(),true);});
+$('mpCodeInput').addEventListener('input',function(){this.value=MP.normalize(this.value).slice(0,6);});
+$('mpJoinBtn').addEventListener('click',function(){audio();
   var code=MP.normalize($('mpCodeInput').value);
   if(MP.isValid(code)){buzz(25);mpConnect(code,false);}
-  else{
-    mpShowMsg('Esse código não está no formato da sala: são 6 letras/números, sem I, L, O, 0 e 1 (pra não confundir na hora de digitar). Confere e tenta de novo.');
-    buzz(45);
-  }
-});
+  else{mpShowMsg('Código inválido: são 6 letras/números, sem I, L, O, 0 e 1.');buzz(45);}});
 $('mpLeaveBtn').addEventListener('click',function(){audio();mpLeave(false);buzz(20);});
+$('teamBlueBtn').addEventListener('click',function(){MP.team='blue';mpTrack();mpRenderLobby();toast('🔵 Time Azul',1200);});
+$('teamRedBtn').addEventListener('click',function(){MP.team='red';mpTrack();mpRenderLobby();toast('🔴 Time Vermelho',1200);});
+$('mpStartBtn').addEventListener('click',function(){
+  if(mpPlayerList().length<2){toast('Precisa de pelo menos 2 jogadores na sala',2000);return;}
+  mpSend('start',{mode:MP.mode});mpStartMatch();});
+$('mpCalBtn').addEventListener('click',function(){audio();enableGyro();
+  setTimeout(function(){
+    if(compassHeading==null){mpShowMsg('⚠️ Este aparelho ainda não deu a bússola. Libera o sensor de movimento e tenta de novo, de frente pro outro jogador.');return;}
+    MP.calibrated=true;
+    mpShowMsg('🎯 Calibrado! Direção atual registrada ('+Math.round(compassHeading)+'°). Agora podem se mover: chegar perto, ficar longe e se esconder atrás de objeto real.');
+    toast('🎯 Calibrado!',1500);buzz(40);
+  },350);});
+
+/* ---------- SOLO DRONES (separado, opcional) ---------- */
+var drones=[], droneWave=0, droneTimer=0;
+function hideDrones(){drones.forEach(function(d){scene.remove(d.g);});drones=[];}
+function spawnDrone(){
+  var g=new THREE.Group();
+  var body=new THREE.Mesh(new THREE.SphereGeometry(0.32,20,14),
+    new THREE.MeshStandardMaterial({color:0x1f2937,roughness:0.4,metalness:0.5}));
+  body.userData.drone=true;g.add(body);
+  var eye=new THREE.Mesh(new THREE.SphereGeometry(0.11,14,10),
+    new THREE.MeshBasicMaterial({color:0xff2a1a}));
+  eye.position.set(0,0,0.27);eye.userData.drone=true;g.add(eye);
+  [-1,1].forEach(function(sd){
+    var arm=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.05,0.08),
+      new THREE.MeshStandardMaterial({color:0x374151,roughness:0.5}));
+    arm.position.x=sd*0.42;arm.userData.drone=true;g.add(arm);
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.025,8,24),
+      new THREE.MeshBasicMaterial({color:0x22d3ee}));
+    ring.position.x=sd*0.68;ring.rotation.x=Math.PI/2;ring.userData.drone=true;g.add(ring);
+  });
+  var ang=rand(-1.1,1.1), r=rand(5,9);
+  g.position.set(Math.sin(ang)*r,rand(1.4,3.2),-Math.cos(ang)*r);
+  scene.add(g);
+  var d={g:g,hp:75+droneWave*15,t:rand(0,6),shootT:rand(1.6,3.2),ang:ang,r:r};
+  g.traverse(function(o){o.userData.droneRef=d;});
+  drones.push(d);
+}
+function startSolo(){
+  G.solo=true;G.mode='solo';droneWave=1;droneTimer=0;hideDrones();
+  enemy.visible=false;hpBar.visible=false;
+  for(var i=0;i<3;i++)spawnDrone();
+  $('modeLabel').textContent='🛸 SOLO DRONES · ONDA 1';
+  toast('🛸 Derrube os drones! Vire o celular pra mirar',2600);updateHUD();
+}
+function updateDrones(dt){
+  if(!G.playing||G.over)return;
+  droneTimer+=dt;
+  if(!drones.length){
+    droneWave++;$('modeLabel').textContent='🛸 SOLO DRONES · ONDA '+droneWave;
+    toast('🛸 Onda '+droneWave+'!',1800);
+    var n=Math.min(3+droneWave,7);for(var i=0;i<n;i++)spawnDrone();
+  }
+  drones.slice().forEach(function(d){
+    d.t+=dt;d.ang+=Math.sin(d.t*0.7)*dt*0.25;
+    d.g.position.set(Math.sin(d.ang)*d.r,1.9+Math.sin(d.t*2.2)*0.55,-Math.cos(d.ang)*d.r);
+    d.g.lookAt(camera.position.x,d.g.position.y,camera.position.z);
+    d.shootT-=dt;
+    if(d.shootT<=0){d.shootT=rand(2.2,3.8);
+      var from=d.g.position.clone();
+      var hitP=Math.random()<0.35;
+      var to=new THREE.Vector3(hitP?rand(-0.3,0.3):rand(-2,2),1.6+rand(-0.3,0.3),0);
+      tracer(from,to,0x22d3ee);sfx.enemyShoot();
+      if(hitP&&!G.over){G.hp-=18;$('hurt').style.opacity=1;
+        setTimeout(function(){$('hurt').style.opacity=0;},200);
+        sfx.hurt();buzz(60);updateHUD();
+        if(G.hp<=0)gameOver();}
+    }
+  });
+}
+/* solo: tiro acerta drone (hook chamado de shoot via targets) */
+function droneTargets(){
+  var t=[];if(!G.solo)return t;
+  drones.forEach(function(d){d.g.traverse(function(o){if(o.isMesh)t.push(o);});});
+  return t;
+}
+function damageDrone(d,dmg,point){
+  d.hp-=dmg;burst(point,0x22d3ee,10,2);
+  if(d.hp<=0){scene.remove(d.g);drones=drones.filter(function(x){return x!==d;});
+    G.score+=150;G.kills++;burst(point,0xffcf3f,24,3);sfx.win();buzz([50,30,70]);
+    toast('🛸 Drone derrubado! +150',1400);}
+  else{sfx.hit();buzz(30);}
+}
+
 
 /* ---------- resize ---------- */
 function resize(){
@@ -2667,7 +2740,7 @@ function frame(){
       G.time+=dt;
       /* cena PARADA por enquanto: camera fixa, nada se move sozinho */
       camera.rotation.order='YXZ';
-      camera.rotation.y=0; camera.rotation.x=0; camera.rotation.z=0;
+      camera.rotation.y=yaw; camera.rotation.x=pitch; camera.rotation.z=0;
       /* FOV zoom when aiming */
       var targetFov=G.aiming?50:72;
       if(Math.abs(camera.fov-targetFov)>0.05){camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*10*SENS);camera.updateProjectionMatrix();}
@@ -2746,9 +2819,9 @@ function frame(){
       flashLight.intensity=Math.max(0,flashLight.intensity-dt*26);
       /* hold to fire */
       if(G.firing)shoot();
-      /* sem oponente por enquanto: nada de IA rodando */
+      if(G.solo)updateDrones(dt);
       var da=$('dirArrow');
-      if(G.playing&&!G.over&&enemy.visible&&E.state!=='dead'){
+      if(G.playing&&!G.over&&G.solo&&enemy.visible&&E.state!=='dead'){
         var needYaw=-Math.atan2(enemy.position.x,-enemy.position.z);
         var diff=needYaw-yaw;
         while(diff>Math.PI)diff-=Math.PI*2;

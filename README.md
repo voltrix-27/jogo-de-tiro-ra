@@ -1,83 +1,47 @@
-# Jogo de Tiro RA — Multiplayer (código de sala)
+# ⚡ Voltrix Arena RA — Laser Tag
 
-Versão multiplayer do Jogo de Tiro RA, pronta para publicar fora do Muse
-nos planos grátis. É a versão atual do jogo: SCAR 3D com red dot
-(55 tiros, reserva infinita), pistola antiga 3D com textura de verdade e
-mãos de luva no mesmo estilo da SCAR (8 tiros), mira aberta da pistola
-corrigida (arma desce pro canto e o "+" fica livre no centro), botão
-⇄ TROCAR ARMA, MIRAR, ATIRAR, RECARREGAR, menu de pausa, câmera do
-celular e som real da SCAR.
+Laser tag na vida real, identidade Voltrix: a câmera do celular mostra
+sua casa/quintal, o jogador de verdade aparece na sua frente e você
+atira nele. **Sem robô e sem boneco virtual no RA.** Cada jogador no
+seu celular, na mesma sala por código de 6 letras/números, sem login.
 
-## Como funciona a partida
+Publicado: https://voltrix-27.github.io/jogo-de-tiro-ra/
 
-1. Um jogador toca em **👥 MULTIPLAYER → CRIAR SALA** e recebe um
-   **código de 6 letras/números** (sem I, L, O, 0 e 1, pra não confundir).
-2. O amigo abre o mesmo link no celular dele, digita o código e toca em
-   **ENTRAR**. Sem login, sem cadastro.
-3. Quando o segundo entra, a partida começa sozinha nos dois celulares:
-   o amigo aparece na frente como oponente, balançando conforme a mira
-   dele. Tiros, acertos, dano, vida, arma e mira sincronizam em tempo
-   real pelo **Supabase Realtime** (canal `sala-{código}`, presença +
-   broadcast — não precisa criar tabela nenhuma no banco).
-4. Quem zerar a vida do outro vence; **JOGAR DE NOVO** vira revanche
-   pros dois ao mesmo tempo. Sala cheia (já tem 2) recusa o terceiro.
+## Modos
 
-## O que já está pronto
+- **⚔️ Todos contra todos** — 2 a 4 jogadores, último de pé vence.
+- **👥 Equipes 3x3** — até 6 jogadores, time azul x vermelho, sem fogo amigo.
+- **🛸 Solo drones** — treino separado, ondas de drones na câmera.
 
-- Projeto Supabase Free criado: **jogo-de-tiro-ra**, região
-  South America (São Paulo) `sa-east-1`.
-- URL do projeto: `https://atfnlfakloctglqvarvo.supabase.co`
-- Painel: https://supabase.com/dashboard/project/atfnlfakloctglqvarvo
-- **Chave pública `anon public` já obtida do painel e já ligada no
-  `config.js`** — esse passo já foi feito, não precisa mexer.
-  (É a chave pública, feita pra ficar no site. Nunca colocar a
-  `service_role`, que é secreta.)
-- Este pacote: `index.html` + `config.js` + `assets/` (modelos 3D da
-  SCAR, da red dot e da pistola, sons e three.js). É site estático:
-  roda em GitHub Pages ou Vercel Free.
+Vida: **500** pra todo mundo. SCAR 3D com red dot (55 tiros, reserva
+infinita), pistola antiga 3D (8 tiros), ⇄ TROCAR ARMA, MIRAR, ATIRAR,
+RECARREGAR e menu de pausa — os mesmos aprovados.
 
-## O único passo que falta: entrar no GitHub e publicar
+## Como jogar
 
-A conta GitHub **voltrix-27** não aceita senha (pede entrar com
-**Google, Apple ou passkey**). Falta só o Krissilva confirmar qual
-desses métodos é o dele e entrar uma vez. Depois disso:
+1. Um jogador escolhe o modo, toca em **CRIAR / ENTRAR NA SALA →
+   CRIAR SALA** e manda o código pros amigos.
+2. Cada amigo abre o mesmo link, digita o código e entra. Em equipes,
+   cada um escolhe 🔵 azul ou 🔴 vermelho.
+3. Antes de começar, fiquem **de frente um pro outro** e toquem em
+   **🎯 CALIBRAR**. Depois podem se mover: chegar perto, ficar longe,
+   se esconder atrás de objeto real (geladeira, parede, armário).
+4. O dono da sala toca **▶ INICIAR PARTIDA**. Aponte a câmera pro
+   jogador de verdade e atire. Quem zerar a vida sai; último de pé
+   (ou último time de pé) vence.
 
-**GitHub Pages (conta voltrix-27):**
+## Como o acerto é calculado (honesto)
 
-1. Criar um repositório novo chamado `jogo-de-tiro-ra`.
-2. Subir **todos os arquivos deste pacote** (index.html, config.js,
-   assets/, .nojekyll, vercel.json, README.md) — subir os arquivos
-   prontos, não colar código pelo celular (o editor corta arquivo
-   grande).
-3. No repositório: **Settings → Pages → Branch: main → Save**.
-4. Em ~1 minuto o link fica `https://voltrix-27.github.io/jogo-de-tiro-ra/`
+Não sai laser de verdade do celular. O tiro leva a **direção da
+bússola/giroscópio** de quem atirou pelo Supabase Realtime, e o
+celular atingido confere se aquela direção aponta pra ele. Por isso a
+calibração de frente um pro outro importa, e aparelho sem bússola não
+registra acerto (o jogo avisa). Não há reconhecimento automático de
+objeto real: se esconder atrás da geladeira funciona porque você sai
+da linha de mira de verdade.
 
-**Alternativa — Vercel Free:** entrar na Vercel com a conta do GitHub,
-**Add New → Project**, importar o repositório `jogo-de-tiro-ra`,
-Framework **Other** (site estático, sem build), **Deploy**.
+Sincronização: Supabase Realtime (projeto `jogo-de-tiro-ra`, Free,
+São Paulo), canal `sala-{código}`, presença + broadcast, sem tabela.
+Chave pública `anon` no `config.js` (nunca a `service_role`).
 
-## Testar com 2 celulares (depois de publicar)
-
-1. Abra o link publicado nos dois celulares (deitado, horizontal).
-2. Num deles: **MULTIPLAYER → CRIAR SALA** e anote o código.
-3. No outro: **MULTIPLAYER**, digite o código, **ENTRAR**.
-4. A partida começa sozinha. Teste: atirar no amigo, trocar pra
-   pistola antiga 3D, mirar com a red dot e a revanche no fim.
-
-## Limites do plano grátis (pra saber)
-
-- Supabase Free: Realtime tem limite de conexões/mensagens mensais
-  generoso pra jogar com amigos; projeto grátis pode pausar após
-  ~1 semana sem uso (é só abrir o painel e retomar, sem custo).
-- GitHub Pages/Vercel Free: site estático sem custo; os assets somam
-  ~5,9 MB, bem dentro dos limites.
-- Nada aqui pede cartão nem gera cobrança.
-
-## Créditos (mantidos do protótipo)
-
-- Modelo 3D SCAR-L de Hitansh_3DArtist, braços FPS de DJMaesen
-  (rig de ccransh) e M1911 de egorbelous, CC BY 4.0, via projeto
-  aberto cktang88/3d-fps.
-- Som real de tiro FN SCAR-H: areniporgen/Freesound (CC0).
-- Som real de recarga: Bunny_Clark/Freesound (CC BY 3.0).
-- Efeito da bala desenhado no próprio jogo.
+Jogue em local privado e seguro, sem correr olhando pra tela.
