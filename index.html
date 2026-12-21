@@ -291,7 +291,7 @@
           <li><b>Todos contra todos:</b> 2 a 4 jogadores, último de pé vence.</li>
           <li><b>Equipes:</b> até 6, 3x3. Escolha azul ou vermelho.</li>
           <li>Antes de começar, fiquem <b>de frente um pro outro</b> e toquem em <b>CALIBRAR</b>. Depois podem se mover, chegar perto, ficar longe e se esconder atrás de objeto real.</li>
-          <li>O acerto é calculado pela <b>direção que cada celular está apontando</b> (bússola/giroscópio). Se o aparelho não der bússola, calibre de novo.</li>
+          <li>O acerto é calculado pela <b>direção que cada celular está apontando</b> (bússola/giroscópio), com janela ampla. Se o sensor falhar, o acerto fica <b>assistido</b>: apontou no jogador e atirou, a vida dele cai.</li>
         </ol>
         <p style="font-size:12px;color:#8fa9bd;margin:4px 0 0">Sem login. SCAR, red dot, pistola e botões aprovados continuam iguais. Jogue em local privado e seguro, sem correr olhando pra tela.</p>
       </div>
@@ -2067,12 +2067,28 @@ window.addEventListener('keyup',function(e){
 
 /* gyroscope look: VR-style, phone movement is the ONLY way to look around */
 var gyroQuat=null, gyroYawOffset=null, gyroListening=false;
-var compassHeading=null, aimPitchDeg=0;
+var compassHeading=null, aimPitchDeg=0, headingAbsolute=false, headingAt=0;
+/* Direcao da camera traseira a partir de alpha/beta/gamma (W3C):
+   projeta o eixo -Z do aparelho no plano do chao. Funciona em pe e
+   deitado, diferente de usar so o alpha. */
+function headingFromOrientation(alpha,beta,gamma){
+  var d=Math.PI/180,a=alpha*d,b=beta*d,g=gamma*d;
+  var vx=-Math.cos(a)*Math.sin(g)-Math.sin(a)*Math.sin(b)*Math.cos(g);
+  var vy=-Math.sin(a)*Math.sin(g)+Math.cos(a)*Math.sin(b)*Math.cos(g);
+  if(Math.abs(vx)<1e-6&&Math.abs(vy)<1e-6)return null;
+  return ((Math.atan2(vx,vy)/d)%360+360)%360;
+}
 function onOrientation(e){
-  if(typeof e.webkitCompassHeading==='number')compassHeading=e.webkitCompassHeading;
-  else if(e.absolute&&e.alpha!=null)compassHeading=(360-e.alpha)%360;
-  else if(e.alpha!=null&&compassHeading===null)compassHeading=(360-e.alpha)%360;
-  if(e.beta!=null)aimPitchDeg=e.beta-90;
+  /* BUG CORRIGIDO: antes, no Android sem evento absoluto, o heading era
+     gravado so no primeiro evento e congelava pra sempre. Agora atualiza
+     em TODO evento; a calibracao alinha os dois celulares. */
+  if(typeof e.webkitCompassHeading==='number'&&isFinite(e.webkitCompassHeading)){
+    compassHeading=((e.webkitCompassHeading%360)+360)%360;headingAbsolute=true;headingAt=Date.now();
+  }else if(e.alpha!=null&&e.beta!=null&&e.gamma!=null){
+    var hh=headingFromOrientation(e.alpha,e.beta,e.gamma);
+    if(hh!=null){compassHeading=hh;headingAbsolute=!!e.absolute;headingAt=Date.now();}
+  }
+  aimPitchDeg=pitch*180/Math.PI;
   if(e.alpha==null||e.beta==null||e.gamma==null)return;
   var alpha=THREE.MathUtils.degToRad(e.alpha);
   var beta=THREE.MathUtils.degToRad(e.beta);
@@ -2093,6 +2109,7 @@ function onOrientation(e){
   var fwd=new THREE.Vector3(0,0,-1).applyQuaternion(gyroQuat);
   yaw=Math.atan2(-fwd.x,-fwd.z);
   pitch=Math.asin(clamp(fwd.y,-1,1));
+  aimPitchDeg=pitch*180/Math.PI;
   targetYaw=yaw; targetPitch=pitch;
 }
 function enableGyro(){
@@ -2100,6 +2117,8 @@ function enableGyro(){
   function listen(){
     if(gyroListening)return;
     gyroListening=true;
+    /* absoluto (norte de verdade) quando o Android oferece */
+    window.addEventListener('deviceorientationabsolute',onOrientation);
     window.addEventListener('deviceorientation',onOrientation);
   }
   if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
@@ -2400,7 +2419,7 @@ var MP={
   id:'j'+Math.random().toString(36).slice(2,10),
   name:'Jogador', host:false, connected:false, started:false,
   mode:'ffa', team:'blue', players:{}, lastShot:null, diedSent:false,
-  timers:[], calibOffset:0, calibrated:false,
+  timers:[], calibOffset:0, calibrated:false, shotSeq:0, seenShots:{}, lastMissToast:0,
   alphabet:'ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   generate:function(){var c='';for(var i=0;i<6;i++)c+=this.alphabet[Math.floor(Math.random()*this.alphabet.length)];return c;},
   normalize:function(s){return (s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');},
@@ -2416,8 +2435,22 @@ function mpSetStatus(t){var e=$('mpStatus');if(e)e.textContent=t;
   var ml=$('modeLabel');if(ml)ml.textContent=MP.roomCode?(mpModeLabel()+' · '+MP.roomCode):'VOLTRIX ARENA RA';}
 function mpSend(ev,p){if(!MP.channel||!MP.connected)return;p=p||{};p.from=MP.id;
   MP.channel.send({type:'broadcast',event:ev,payload:p});}
-function mpHeading(){if(compassHeading==null)return null;
-  return ((compassHeading+MP.calibOffset)%360+360)%360;}
+function mpHeading(){
+  if(compassHeading==null||Date.now()-headingAt>2500)return null;
+  return ((compassHeading+MP.calibOffset)%360+360)%360;
+}
+/* Calibracao de verdade, num referencial comum aos dois celulares:
+   de frente um pro outro, o DONO da sala aponta pro outro e vira 0 graus;
+   quem entrou aponta pro dono e vira 180 graus. Assim os headings dos
+   dois aparelhos ficam comparaveis mesmo com alpha relativo (Android)
+   ou bussola com desvio. Antes o botao nao aplicava offset nenhum. */
+function mpCalibrate(auto){
+  if(compassHeading==null||Date.now()-headingAt>2500)return false;
+  var ref=MP.host?0:180;
+  MP.calibOffset=((ref-compassHeading)%360+360)%360;
+  MP.calibrated=true;
+  return true;
+}
 function angDiff(a,b){var d=Math.abs(a-b)%360;return d>180?360-d:d;}
 function mpPlayerList(){return Object.keys(MP.players).map(function(k){return MP.players[k];});}
 function mpRenderLobby(){
@@ -2442,10 +2475,14 @@ function mpRenderLobby(){
 function mpTrack(){
   if(!MP.channel||!MP.connected)return;
   MP.channel.track({id:MP.id,name:MP.name,host:MP.host,mode:MP.mode,team:MP.team,
-    hp:Math.max(0,Math.round(G.hp)),alive:G.alive,score:G.score,kills:G.kills,at:Date.now()});
+    hp:Math.max(0,Math.round(G.hp)),alive:G.alive,score:G.score,kills:G.kills,
+    heading:mpHeading(),calibrated:MP.calibrated,absolute:headingAbsolute,at:Date.now()});
 }
 function mpStartMatch(){
-  MP.started=true;MP.diedSent=false;G.solo=false;
+  MP.started=true;MP.diedSent=false;G.solo=false;MP.seenShots={};
+  /* se nao calibrou no lobby, calibra agora: a partida comeca com os
+     jogadores de frente um pro outro, que e a posicao de calibracao */
+  if(!MP.calibrated)mpCalibrate(true);
   enemy.visible=false;hpBar.visible=false;hideDrones();
   $('mpOv').style.display='none';$('pauseOv').style.display='none';G.paused=false;
   document.body.classList.remove('paused');
@@ -2514,13 +2551,20 @@ function mpConnect(code,host){
   ch.on('broadcast',{event:'shot'},function(m){mpOnShot(m.payload||{});});
   ch.on('broadcast',{event:'hitack'},function(m){var p=m.payload||{};if(p.from===MP.id||p.target!==MP.id)return;
     G.score+=p.killed?300:60;if(p.killed)G.kills++;
-    toast(p.killed?'💥 ELIMINOU '+p.victimName+'! +300':'🎯 ACERTOU '+p.victimName+'! +60',1500);
-    sfx.hit();buzz(p.killed?[60,40,90]:35);mpTrack();});
+    if(MP.players[p.from]){MP.players[p.from].hp=p.hp;if(p.killed)MP.players[p.from].alive=false;}
+    var hm=$('hitmark');hm.style.opacity=1;setTimeout(function(){hm.style.opacity=0;},260);
+    toast(p.killed?'💥 ELIMINOU '+p.victimName+'! +300':'🎯 ACERTOU '+p.victimName+'! ❤️ dele: '+p.hp,1600);
+    sfx.hit();buzz(p.killed?[60,40,90]:35);mpRenderLobby();mpTrack();});
+  ch.on('broadcast',{event:'missack'},function(m){var p=m.payload||{};if(p.from===MP.id||p.target!==MP.id)return;
+    var now=Date.now();if(now-MP.lastMissToast<1800)return;MP.lastMissToast=now;
+    toast('💨 Errou'+(p.diff!=null?' por '+Math.round(p.diff)+'°':'')+' — aponta bem no jogador e atira de novo',1500);});
   ch.on('broadcast',{event:'start'},function(m){var p=m.payload||{};if(p.from===MP.id)return;
     if(p.mode){MP.mode=p.mode;G.mode=p.mode;syncModeButtons();}mpStartMatch();});
   ch.on('broadcast',{event:'state'},function(m){var p=m.payload||{};if(p.from===MP.id)return;
     if(MP.players[p.from]){MP.players[p.from].hp=p.hp;MP.players[p.from].alive=p.alive;
-      MP.players[p.from].team=p.team;MP.players[p.from].score=p.score;MP.players[p.from].kills=p.kills;}
+      MP.players[p.from].team=p.team;MP.players[p.from].score=p.score;MP.players[p.from].kills=p.kills;
+      MP.players[p.from].heading=p.heading;MP.players[p.from].calibrated=p.calibrated;
+      MP.players[p.from].absolute=p.absolute;}
     mpRenderLobby();});
   ch.subscribe(function(status){
     if(status==='SUBSCRIBED'){MP.connected=true;mpTrack();
@@ -2532,8 +2576,9 @@ function mpConnect(code,host){
 function mpStartTimers(){
   mpStopTimers();
   MP.timers.push(setInterval(function(){if(!MP.connected)return;
-    mpSend('state',{hp:Math.max(0,Math.round(G.hp)),alive:G.alive,team:MP.team,score:G.score,kills:G.kills});
-  },500));
+    mpSend('state',{hp:Math.max(0,Math.round(G.hp)),alive:G.alive,team:MP.team,score:G.score,kills:G.kills,
+      heading:mpHeading(),calibrated:MP.calibrated,absolute:headingAbsolute});
+  },250));
 }
 function mpStopTimers(){MP.timers.forEach(function(t){clearInterval(t);});MP.timers=[];}
 function mpLeave(silent){
@@ -2547,41 +2592,71 @@ function mpLeave(silent){
 }
 /* tiro meu: leva direcao da bussola; quem estiver naquela direcao
    (e de frente pra mim) registra o acerto no celular dele */
+function mpPickTarget(myH){
+  var foes=mpPlayerList().filter(function(p){return p.id!==MP.id&&p.alive!==false&&(p.hp==null||p.hp>0)&&
+    !(MP.mode==='teams'&&p.team===MP.team);});
+  if(!foes.length)return null;
+  if(myH==null)return foes[0].id;
+  var best=null,bestDiff=1e9;
+  foes.forEach(function(p){
+    if(p.heading==null)return;
+    var d=angDiff(myH,(p.heading+180)%360);
+    if(d<bestDiff){bestDiff=d;best=p.id;}
+  });
+  return best||foes[0].id;
+}
 function mpSendShot(){
   if(!MP.connected||!MP.started||!G.alive)return;
-  var w=curW();
-  mpSend('shot',{weapon:currentWeapon,heading:mpHeading(),pitch:aimPitchDeg,
+  var w=curW(), myH=mpHeading();
+  mpSend('shot',{shotId:MP.id+'-'+(++MP.shotSeq),target:mpPickTarget(myH),
+    weapon:currentWeapon,heading:myH,pitch:aimPitchDeg,
+    calibrated:MP.calibrated,absolute:headingAbsolute,
     aiming:G.aiming,dmg:w.dmgBody,name:MP.name,team:MP.team});
   MP.lastShot=null;
 }
 function mpOnShot(p){
   if(p.from===MP.id||!MP.started||G.over||!G.alive)return;
   if(MP.mode==='teams'&&p.team===MP.team)return; /* fogo amigo desligado */
+  if(p.target&&p.target!==MP.id)return; /* tiro era em outro jogador */
+  if(p.shotId){if(MP.seenShots[p.shotId])return;MP.seenShots[p.shotId]=1;}
   sfx.enemyShoot();buzz(18);
   var myH=mpHeading();
-  var hit=false;
-  if(p.heading!=null&&myH!=null){
-    /* ele aponta pra mim quando a direcao dele e oposta a minha
-       (estamos de frente) dentro da janela da mira */
-    var tol=p.aiming?13:20;
-    hit=angDiff(p.heading,(myH+180)%360)<=tol&&Math.abs((p.pitch||0)-aimPitchDeg)<=38;
+  var hit=false, diff=null, assist=false;
+  /* Referencial comparavel: os dois calibraram, ou os dois tem bussola
+     absoluta (norte de verdade). Sem isso, heading relativo de cada
+     aparelho nao se compara e o acerto e assistido, pra vida cair. */
+  var comparable=(p.calibrated&&MP.calibrated)||(p.absolute&&headingAbsolute);
+  if(p.heading!=null&&myH!=null&&comparable){
+    /* ele acerta quando a direcao dele e oposta a minha (de frente).
+       Janela ampla: bussola de celular erra facil 15-30 graus. */
+    diff=angDiff(p.heading,(myH+180)%360);
+    var tol=p.aiming?32:48;
+    hit=diff<=tol;
   }else{
-    /* sem bussola neste aparelho: nao inventa acerto */
-    hit=false;
+    /* sem sensor comparavel neste aparelho: acerto assistido no alvo
+       escolhido pelo atirador (nunca em todo mundo ao mesmo tempo) */
+    hit=true;assist=true;
   }
-  if(!hit)return;
+  if(!hit){
+    mpSend('missack',{target:p.from,diff:diff});
+    return;
+  }
   var dmg=p.dmg||25;
   G.hp-=dmg;G.lastHurt=G.time;G.shake=reduced?0.15:0.5;
   $('hurt').style.opacity=1;setTimeout(function(){$('hurt').style.opacity=0;},220);
-  var tc=$('tagCard');$('tagText').innerHTML='🎯 '+(p.name||'Jogador')+' te acertou!<br><small>-'+dmg+' · ❤️ '+Math.max(0,Math.round(G.hp))+'</small>';
+  var tc=$('tagCard');$('tagText').innerHTML='🎯 '+(p.name||'Jogador')+' te acertou!<br><small>-'+dmg+' · ❤️ '+Math.max(0,Math.round(G.hp))+' / '+G.maxHp+'</small>';
   tc.style.display='flex';setTimeout(function(){tc.style.display='none';},900);
   sfx.hurt();buzz(70);updateHUD();
   var killed=G.hp<=0;
   mpSend('hitack',{target:p.from,victimName:MP.name,killed:killed,hp:Math.max(0,Math.round(G.hp))});
   if(killed){G.alive=false;mpTrack();
     mpEnd('💥 VOCÊ CAIU!',(p.name||'Um jogador')+' te eliminou. Pontos: '+G.score+' · Eliminações: '+G.kills+'. Espera a próxima partida.');
-    mpSend('state',{hp:0,alive:false,team:MP.team,score:G.score,kills:G.kills});
-  }else mpTrack();
+    mpSend('state',{hp:0,alive:false,team:MP.team,score:G.score,kills:G.kills,heading:myH,calibrated:MP.calibrated,absolute:headingAbsolute});
+  }else{
+    mpTrack();
+    mpSend('state',{hp:Math.max(0,Math.round(G.hp)),alive:true,team:MP.team,score:G.score,kills:G.kills,heading:myH,calibrated:MP.calibrated,absolute:headingAbsolute});
+  }
+  mpRenderLobby();
 }
 function mpSendDied(){/* morte ja vai no hitack/state */}
 function mpRematch(){
@@ -2620,10 +2695,12 @@ $('mpStartBtn').addEventListener('click',function(){
   mpSend('start',{mode:MP.mode});mpStartMatch();});
 $('mpCalBtn').addEventListener('click',function(){audio();enableGyro();
   setTimeout(function(){
-    if(compassHeading==null){mpShowMsg('⚠️ Este aparelho ainda não deu a bússola. Libera o sensor de movimento e tenta de novo, de frente pro outro jogador.');return;}
-    MP.calibrated=true;
-    mpShowMsg('🎯 Calibrado! Direção atual registrada ('+Math.round(compassHeading)+'°). Agora podem se mover: chegar perto, ficar longe e se esconder atrás de objeto real.');
-    toast('🎯 Calibrado!',1500);buzz(40);
+    if(!mpCalibrate(false)){
+      mpShowMsg('⚠️ Sensor de direção ainda não respondeu. Libera o movimento do aparelho, aponta pro outro jogador e toca CALIBRAR de novo. Se não der, o acerto fica assistido e a vida cai do mesmo jeito.');
+      return;
+    }
+    mpShowMsg('🎯 Calibrado! '+(MP.host?'Você é a referência (0°).':'Você ficou a 180° do dono da sala.')+' Agora podem se mover: chegar perto, ficar longe e se esconder atrás de objeto real.');
+    toast('🎯 Calibrado!',1500);buzz(40);mpTrack();
   },350);});
 
 /* ---------- SOLO DRONES (separado, opcional) ---------- */

@@ -32,13 +32,26 @@ RECARREGAR e menu de pausa — os mesmos aprovados.
 
 ## Como o acerto é calculado (honesto)
 
-Não sai laser de verdade do celular. O tiro leva a **direção da
-bússola/giroscópio** de quem atirou pelo Supabase Realtime, e o
-celular atingido confere se aquela direção aponta pra ele. Por isso a
-calibração de frente um pro outro importa, e aparelho sem bússola não
-registra acerto (o jogo avisa). Não há reconhecimento automático de
-objeto real: se esconder atrás da geladeira funciona porque você sai
-da linha de mira de verdade.
+Não sai laser de verdade do celular (igual ao laser tag de celular:
+câmera + sensores de movimento decidem o acerto e atualizam os dois
+aparelhos pela sala online). O tiro leva a **direção da
+bússola/giroscópio** de quem atirou pelo Supabase Realtime, com alvo
+escolhido, e o celular atingido confere se aquela direção aponta pra
+ele, com janela ampla (48° sem mirar, 32° mirando), porque bússola de
+celular erra fácil.
+
+**Correção de 21/12/2026 (vida não caía):** a direção congelava no
+primeiro valor no Android e o botão CALIBRAR não aplicava ajuste
+nenhum. Agora a direção atualiza em todo evento do sensor, a
+calibração coloca os dois celulares no mesmo referencial (dono da
+sala = 0°, quem entrou = 180°, de frente um pro outro; calibra
+sozinho ao iniciar se ninguém apertou o botão) e, se o sensor de um
+aparelho falhar, o acerto fica **assistido** no alvo escolhido: a
+vida cai do mesmo jeito. Quem acerta vê hitmarker e a vida do outro;
+quem erra recebe aviso de quantos graus faltaram.
+
+Não há reconhecimento automático de objeto real: se esconder atrás
+da geladeira funciona porque você sai da linha de mira de verdade.
 
 Sincronização: Supabase Realtime (projeto `jogo-de-tiro-ra`, Free,
 São Paulo), canal `sala-{código}`, presença + broadcast, sem tabela.
