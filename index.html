@@ -1632,7 +1632,7 @@ function updateHUD(){
   var a=$('ammoNum'); a.textContent=G.ammo;
   var oh=$('ownHp'); if(oh){oh.style.display=(G.playing||MP.connected||MP.started||G.solo)?'block':'none';
     $('ownHpText').textContent='❤️ '+Math.max(0,Math.round(G.hp))+' / '+G.maxHp;
-    var vb=$('vsBtn'); if(vb)vb.style.display=(G.playing||MP.connected||MP.started)?'block':'none';
+    var vb=$('vsBtn'); if(vb)vb.style.display=(MP.connected||MP.started)?'block':'none';
     $('ownHpFill').style.background=G.hp<=125?'linear-gradient(90deg,#ef4444,#f97316)':G.hp<=250?'linear-gradient(90deg,#f59e0b,#a3e635)':'linear-gradient(90deg,#22d3ee,#a3e635)';
     $('ownHpFill').style.width=clamp(G.hp/G.maxHp*100,0,100)+'%';}
   a.className='n'+(G.ammo<=Math.max(2,G.mag*0.15)?' low':'');
@@ -1819,6 +1819,20 @@ function shoot(){
           .transformDirection(roomHits[0].object.matrixWorld);
       }
     }
+  }
+  /* solo: alvo pequeno no celular — se a mira passou pertinho do
+     drone, conta o acerto (sem isso o tiro raspava e nao derrubava) */
+  if(G.solo&&!hits.length&&typeof drones!=='undefined'){
+    var bestD=null,bestA=1e9;
+    drones.forEach(function(d){
+      var toD=d.g.position.clone().sub(camera.position);
+      var dist=toD.length(); if(dist>40)return;
+      var ang=dir.angleTo(toD.normalize());
+      var tol=Math.max(0.055,Math.atan(0.85/dist));
+      if(ang<tol&&ang<bestA){bestA=ang;bestD=d;}
+    });
+    if(bestD)hits=[{distance:camera.position.distanceTo(bestD.g.position),
+      point:bestD.g.position.clone(),object:{userData:{droneRef:bestD}}}];
   }
   if(hits.length&&hits[0].distance<=roomDist){
     var h=hits[0]; end=h.point;
@@ -2069,7 +2083,7 @@ $('aimBtn').addEventListener('click',function(){
   tone(G.aiming?700:500,G.aiming?900:400,0.07,0.08,'sine');
 });
 $('reloadBtn').addEventListener('click',function(){audio();reload();});
-$('againBtn').addEventListener('click',function(){if(mpRematch())return;$('endOv').style.display='none';resetGame();G.playing=true;document.body.classList.add('playing');if(G.solo)startSolo();});
+$('againBtn').addEventListener('click',function(){if(mpRematch())return;$('endOv').style.display='none';resetGame();G.playing=true;document.body.classList.add('playing');if(G.mode==='solo')startSolo();});
 
 /* Sem arrastar a tela: a mira só se move virando o celular (giroscópio).
    Teclas ficam só como apoio no computador, sem girar a câmera. */
@@ -2175,7 +2189,8 @@ function beginGame(){
   document.body.classList.add('playing'); document.body.classList.remove('paused');
   gyroYawOffset=null; gyroQuat=null; gyroOn=false; yaw=0; pitch=0; targetYaw=0; targetPitch=0;
   resetGame();
-  toast(camOn?'Câmera real ligada! Aponte pro jogador de verdade':'Treino sem câmera',2800);
+  if(G.mode==='solo'&&!MP.started)startSolo();
+  else toast(camOn?'Câmera real ligada! Aponte pro jogador de verdade':'Treino sem câmera',2800);
   $('hint').style.transition='opacity .6s';$('hint').style.opacity=1;setTimeout(function(){$('hint').style.opacity=0;},5000);
 }
 function startGame(withCamera){
@@ -2189,15 +2204,15 @@ function startGame(withCamera){
      camera nem existia. */
   enableCamera(function(ok){if(ok)beginGame();});
 }
-$('camBtn').addEventListener('click',function(){startGame(true);if(G.mode==='solo')setTimeout(startSolo,600);});
-$('noCamBtn').addEventListener('click',function(){startGame(false);if(G.mode==='solo')startSolo();});
+$('camBtn').addEventListener('click',function(){startGame(true);});
+$('noCamBtn').addEventListener('click',function(){startGame(false);});
 
 function gameOver(){
   G.over=true; G.firing=false;
   mpSendDied();
   sfx.lose(); buzz([90,60,140]);
   $('endTitle').textContent='VOCÊ CAIU!';
-  $('endText').textContent='Sua vida zerou. Pontos: '+G.score+' · Eliminações: '+G.kills+'.';
+  $('endText').textContent='Sua vida zerou. Pontos: '+G.score+' · Eliminações: '+G.kills+(G.mode==='solo'?' · Chegou na onda '+droneWave:'')+'.';
   setTimeout(function(){$('endOv').style.display='flex';},700);
 }
 
@@ -2718,12 +2733,12 @@ function syncModeButtons(){
 }
 document.querySelectorAll('#modeGrid .modebtn').forEach(function(b){
   b.addEventListener('click',function(){audio();G.mode=b.dataset.mode;MP.mode=G.mode;
-    G.solo=(G.mode==='solo');syncModeButtons();
+    G.solo=(G.mode==='solo');if(!G.solo)hideDrones();syncModeButtons();
     toast(G.mode==='ffa'?'⚔️ Todos contra todos · 2 a 4 jogadores':
           G.mode==='teams'?'👥 Equipes 3x3 · até 6 jogadores':'🛸 Solo drones · treino separado',1800);});
 });
 function openMp(){audio();enableGyro();
-  if(G.mode==='solo'){G.mode='ffa';MP.mode='ffa';syncModeButtons();}
+  if(G.mode==='solo'){G.mode='ffa';MP.mode='ffa';G.solo=false;hideDrones();syncModeButtons();updateHUD();}
   $('mpOv').style.display='flex';mpRenderLobby();}
 $('mpBtn').addEventListener('click',openMp);
 $('mpBtnPause').addEventListener('click',openMp);
@@ -2750,60 +2765,112 @@ $('mpCalBtn').addEventListener('click',function(){audio();enableGyro();
     toast('🎯 Calibrado!',1500);buzz(40);mpTrack();
   },350);});
 
-/* ---------- SOLO DRONES (separado, opcional) ---------- */
-var drones=[], droneWave=0, droneTimer=0;
+/* ---------- SOLO DRONES (treino separado) ----------
+   Correcao 21/12: drones nasciam espalhados ate 63 graus pro lado
+   (fora da tela, sem seta), o treino comecava 600ms depois do toque
+   mesmo com a camera ainda pedindo permissao, nao tinha vida/pontos
+   visiveis e o alvo era pequeno demais pra acertar no celular.
+   Agora: nascem NA FRENTE de onde o jogador esta olhando, voam em
+   volta dele balancando, tem barrinha de vida em cima, pontos no
+   topo, seta apontando pro drone e acerto assistido pertinho. */
+var drones=[], droneWave=0, droneTimer=0, droneNextWaveT=0;
 function hideDrones(){drones.forEach(function(d){scene.remove(d.g);});drones=[];}
+function updateSoloHud(){
+  if(!G.solo)return;
+  $('modeLabel').textContent='🛸 ONDA '+droneWave+' · ⭐ '+G.score+' · drones '+drones.length;
+}
 function spawnDrone(){
   var g=new THREE.Group();
-  var body=new THREE.Mesh(new THREE.SphereGeometry(0.32,20,14),
-    new THREE.MeshStandardMaterial({color:0x1f2937,roughness:0.4,metalness:0.5}));
-  body.userData.drone=true;g.add(body);
-  var eye=new THREE.Mesh(new THREE.SphereGeometry(0.11,14,10),
+  var body=new THREE.Mesh(new THREE.SphereGeometry(0.34,20,14),
+    new THREE.MeshStandardMaterial({color:0x334155,roughness:0.35,metalness:0.5,
+      emissive:0x0e7490,emissiveIntensity:0.45}));
+  g.add(body);
+  var eye=new THREE.Mesh(new THREE.SphereGeometry(0.13,14,10),
     new THREE.MeshBasicMaterial({color:0xff2a1a}));
-  eye.position.set(0,0,0.27);eye.userData.drone=true;g.add(eye);
+  eye.position.set(0,0,0.3);g.add(eye);
+  var rings=[];
   [-1,1].forEach(function(sd){
-    var arm=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.05,0.08),
-      new THREE.MeshStandardMaterial({color:0x374151,roughness:0.5}));
-    arm.position.x=sd*0.42;arm.userData.drone=true;g.add(arm);
-    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.025,8,24),
+    var arm=new THREE.Mesh(new THREE.BoxGeometry(0.58,0.05,0.09),
+      new THREE.MeshStandardMaterial({color:0x475569,roughness:0.5}));
+    arm.position.x=sd*0.45;g.add(arm);
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.22,0.03,8,24),
       new THREE.MeshBasicMaterial({color:0x22d3ee}));
-    ring.position.x=sd*0.68;ring.rotation.x=Math.PI/2;ring.userData.drone=true;g.add(ring);
+    ring.position.x=sd*0.74;ring.rotation.x=Math.PI/2;g.add(ring);rings.push(ring);
+    var leg=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.3,0.05),
+      new THREE.MeshStandardMaterial({color:0x475569,roughness:0.5}));
+    leg.position.set(sd*0.2,-0.42,0);g.add(leg);
   });
-  var ang=rand(-1.1,1.1), r=rand(5,9);
-  g.position.set(Math.sin(ang)*r,rand(1.4,3.2),-Math.cos(ang)*r);
-  scene.add(g);
-  var d={g:g,hp:75+droneWave*15,t:rand(0,6),shootT:rand(1.6,3.2),ang:ang,r:r};
+  /* barrinha de vida do drone, sempre virada pro jogador */
+  var hpBg=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.11),
+    new THREE.MeshBasicMaterial({color:0x111827,transparent:true,opacity:0.75,depthTest:false}));
+  hpBg.position.set(0,0.62,0.05);hpBg.renderOrder=8;g.add(hpBg);
+  var hpFg=new THREE.Mesh(new THREE.PlaneGeometry(0.84,0.07),
+    new THREE.MeshBasicMaterial({color:0xa3e635,depthTest:false}));
+  hpFg.position.set(0,0.62,0.06);hpFg.renderOrder=9;g.add(hpFg);
+  /* alvo invisivel maior: acertar no celular nao pode ser loteria */
+  var hitBox=new THREE.Mesh(new THREE.SphereGeometry(0.68,10,8),
+    new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}));
+  g.add(hitBox);
+  g.scale.setScalar(1.3);
+  /* nasce na frente de onde o jogador esta olhando agora */
+  var base=-yaw+rand(-0.55,0.55), r=rand(4.5,7.5);
+  var hp=Math.min(50+(droneWave-1)*10,100);
+  var d={g:g,hp:hp,maxHp:hp,dead:false,t:rand(0,6),phase:rand(0,6.28),
+    shootT:rand(2.4,4),base:base,ang:base,r:r,hBase:rand(1.8,2.6),
+    eye:eye,rings:rings,hpFg:hpFg};
+  g.position.set(Math.sin(base)*r,d.hBase,-Math.cos(base)*r);
   g.traverse(function(o){o.userData.droneRef=d;});
+  scene.add(g);
   drones.push(d);
+  updateSoloHud();
+  return d;
 }
 function startSolo(){
-  G.solo=true;G.mode='solo';droneWave=1;droneTimer=0;hideDrones();
+  G.solo=true;G.mode='solo';droneWave=1;droneTimer=0;droneNextWaveT=0;hideDrones();
   enemy.visible=false;hpBar.visible=false;
   for(var i=0;i<3;i++)spawnDrone();
-  $('modeLabel').textContent='🛸 SOLO DRONES · ONDA 1';
+  updateSoloHud();
+  $('hint').textContent='🛸 Aponte pros drones e atire! Seta amarela mostra onde estão';
   toast('🛸 Derrube os drones! Vire o celular pra mirar',2600);updateHUD();
 }
 function updateDrones(dt){
   if(!G.playing||G.over)return;
   droneTimer+=dt;
   if(!drones.length){
-    droneWave++;$('modeLabel').textContent='🛸 SOLO DRONES · ONDA '+droneWave;
-    toast('🛸 Onda '+droneWave+'!',1800);
-    var n=Math.min(3+droneWave,7);for(var i=0;i<n;i++)spawnDrone();
+    droneNextWaveT+=dt;
+    if(droneNextWaveT>=1.2){
+      droneNextWaveT=0;droneWave++;
+      G.hp=clamp(G.hp+50,0,G.maxHp);
+      var n=Math.min(2+droneWave,7);
+      for(var i=0;i<n;i++)spawnDrone();
+      updateSoloHud();updateHUD();
+      toast('🛸 Onda '+droneWave+'! +50 de vida',1900);buzz([40,30,40]);
+    }
+    return;
   }
   drones.slice().forEach(function(d){
-    d.t+=dt;d.ang+=Math.sin(d.t*0.7)*dt*0.25;
-    d.g.position.set(Math.sin(d.ang)*d.r,1.9+Math.sin(d.t*2.2)*0.55,-Math.cos(d.ang)*d.r);
+    if(d.dead)return;
+    d.t+=dt;
+    /* voa em volta do jogador, balancando de lado e subindo/descendo */
+    d.ang=d.base+Math.sin(d.t*0.55+d.phase)*0.38;
+    var rr=d.r+Math.sin(d.t*0.4+d.phase)*0.7;
+    d.g.position.set(Math.sin(d.ang)*rr,
+      d.hBase+Math.sin(d.t*2.1+d.phase)*0.4,-Math.cos(d.ang)*rr);
     d.g.lookAt(camera.position.x,d.g.position.y,camera.position.z);
+    d.rings.forEach(function(rg){rg.rotation.z+=dt*14;});
+    var pulse=1+Math.sin(d.t*6)*0.18;
+    d.eye.scale.setScalar(pulse);
     d.shootT-=dt;
-    if(d.shootT<=0){d.shootT=rand(2.2,3.8);
+    if(d.shootT<=0){d.shootT=rand(2.6,4.2);
       var from=d.g.position.clone();
-      var hitP=Math.random()<0.35;
+      var hitP=Math.random()<0.3;
       var to=new THREE.Vector3(hitP?rand(-0.3,0.3):rand(-2,2),1.6+rand(-0.3,0.3),0);
       tracer(from,to,0x22d3ee);sfx.enemyShoot();
-      if(hitP&&!G.over){G.hp-=18;$('hurt').style.opacity=1;
+      if(hitP&&!G.over){G.hp-=12;G.lastHurt=G.time;G.shake=reduced?0.15:0.5;
+        $('hurt').style.opacity=1;
         setTimeout(function(){$('hurt').style.opacity=0;},200);
         sfx.hurt();buzz(60);updateHUD();
+        toast('🛸 Drone te acertou! -12 · ❤️ '+Math.max(0,Math.round(G.hp)),1100);
         if(G.hp<=0)gameOver();}
     }
   });
@@ -2811,17 +2878,26 @@ function updateDrones(dt){
 /* solo: tiro acerta drone (hook chamado de shoot via targets) */
 function droneTargets(){
   var t=[];if(!G.solo)return t;
-  drones.forEach(function(d){d.g.traverse(function(o){if(o.isMesh)t.push(o);});});
+  drones.forEach(function(d){if(!d.dead)d.g.traverse(function(o){if(o.isMesh)t.push(o);});});
   return t;
 }
 function damageDrone(d,dmg,point){
-  d.hp-=dmg;burst(point,0x22d3ee,10,2);
-  if(d.hp<=0){scene.remove(d.g);drones=drones.filter(function(x){return x!==d;});
-    G.score+=150;G.kills++;burst(point,0xffcf3f,24,3);sfx.win();buzz([50,30,70]);
-    toast('🛸 Drone derrubado! +150',1400);}
-  else{sfx.hit();buzz(30);}
+  if(!d||d.dead)return;
+  d.hp-=dmg;G.score+=25;
+  burst(point||d.g.position,0x22d3ee,10,2);
+  var k=clamp(d.hp/d.maxHp,0,1);
+  d.hpFg.scale.x=Math.max(k,0.001);
+  d.hpFg.position.x=-0.42*(1-k);
+  d.hpFg.material.color.setHex(k<=0.34?0xef4444:k<=0.67?0xf59e0b:0xa3e635);
+  if(d.hp<=0){
+    d.dead=true;scene.remove(d.g);
+    drones=drones.filter(function(x){return x!==d;});
+    G.score+=100;G.kills++; /* +25 do acerto = +150 por drone */
+    burst(point||d.g.position,0xffcf3f,24,3);sfx.win();buzz([50,30,70]);
+    toast('🛸 Drone derrubado! +150 · ⭐ '+G.score,1400);
+  }else{sfx.hit();buzz(30);}
+  updateSoloHud();updateHUD();
 }
-
 
 /* ---------- resize ---------- */
 function resize(){
@@ -2945,13 +3021,14 @@ function frame(){
       if(G.firing)shoot();
       if(G.solo)updateDrones(dt);
       var da=$('dirArrow');
-      if(G.playing&&!G.over&&G.solo&&enemy.visible&&E.state!=='dead'){
-        var needYaw=-Math.atan2(enemy.position.x,-enemy.position.z);
+      var arrowTarget=(G.solo&&drones.length)?drones[0].g.position:null;
+      if(G.playing&&!G.over&&arrowTarget){
+        var needYaw=-Math.atan2(arrowTarget.x,-arrowTarget.z);
         var diff=needYaw-yaw;
         while(diff>Math.PI)diff-=Math.PI*2;
         while(diff<-Math.PI)diff+=Math.PI*2;
-        if(diff>0.32){da.style.display='block';da.textContent='◀';da.style.left='8px';da.style.right='auto';}
-        else if(diff<-0.32){da.style.display='block';da.textContent='▶';da.style.right='8px';da.style.left='auto';}
+        if(diff>0.35){da.style.display='block';da.textContent='◀';da.style.left='8px';da.style.right='auto';}
+        else if(diff<-0.35){da.style.display='block';da.textContent='▶';da.style.right='8px';da.style.left='auto';}
         else da.style.display='none';
       }else da.style.display='none';
       /* bala tracante, fumaca, capsula e marquinhas de tiro */
