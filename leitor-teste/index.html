@@ -1,49 +1,777 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leitor de Comanda — Teste Online</title>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101216">
+<title>Leitor de Comanda — Teste Online</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>body{font-family:system-ui;background:#111827;color:#f9fafb;margin:0;padding:16px}main{max-width:760px;margin:auto}h1{color:#facc15}.card{background:#1f2937;border-radius:16px;padding:16px;margin:14px 0}input,select,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:0;box-sizing:border-box;font-size:16px}button{background:#facc15;font-weight:700}.blue{background:#2563eb;color:#fff}.orange{background:#ea580c;color:#fff}.green{background:#16a34a;color:#fff}.muted{color:#d1d5db}.row{display:flex;gap:8px}.row>*{flex:1}.item{border-top:1px solid #374151;padding:12px 0}small{color:#d1d5db}</style></head>
-<body><main><h1>🛵 Leitor de Comanda</h1><p class="muted">Versão teste online • cada conta vê só o próprio histórico</p>
-<section id="auth" class="card"><h2>Entrar / criar conta</h2><input id="email" type="email" placeholder="E-mail"><input id="pass" type="password" placeholder="Senha"><button onclick="login()">Entrar</button><button class="blue" onclick="signup()">Criar conta</button><p id="msg"></p></section>
-<section id="app" style="display:none">
-<div class="card"><b id="who"></b><button onclick="logout()">Sair</button><p id="mode" class="muted"></p></div>
-<div class="card"><h2>Nova entrega</h2>
-<label>Foto da comanda (teste: confira e preencha abaixo)</label><input id="photo" type="file" accept="image/*" capture="environment"><img id="preview" style="max-width:100%;border-radius:12px">
-<select id="store"><option>Tele Xis</option><option>Charrua Burger</option><option>Outra loja</option></select>
-<input id="fee" inputmode="decimal" placeholder="Taxa de entrega ex: 12,50"><input id="customer" placeholder="Cliente"><input id="address" placeholder="Endereço completo"><input id="km" inputmode="decimal" placeholder="KM da loja até o cliente (opcional)">
-<button class="green" onclick="add()">Salvar entrega</button></div>
-<div class="card"><h2>Resumo</h2><p id="summary"></p><div class="row"><button onclick="exportCSV()">Exportar CSV</button><button onclick="window.print()">PDF / Imprimir</button></div></div>
-<div class="card"><h2>Minhas entregas</h2><div id="list"></div></div>
-</section></main>
+<style>
+:root{color-scheme:dark;--bg:#101216;--surface:#1b1f26;--surface2:#232933;--text:#f0f2f0;--dim:#9aa5b1;--border:#2b323d;--accent:#ffb800;--accent2:#ffc42e;--on-accent:#1a1400;--panel:#0b0e12;--panel2:#171c23;--panel-dim:#8b96a3;--success:#2fbf71;--danger:#f06666;--warning:#e0a83c;--telex:#5ea8ff;--charrua:#ff9a5c}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:672px;margin:0 auto;padding:16px 16px 112px}h1,h2,h3,.display{font-family:Archivo,system-ui,sans-serif}h2{font-size:18px;margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;min-height:44px}button:active{transform:scale(.985)}
+.panel{background:var(--panel);border-radius:24px;padding:20px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:16px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.muted{color:var(--dim);font-size:14px}.small{font-size:13px}.row{display:flex;gap:12px}.row>*{flex:1}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.big{font-family:Archivo;font-size:48px;font-weight:900;letter-spacing:-1.5px;line-height:1.05;margin:4px 0}.money{font-family:Archivo;font-weight:800}
+.subcard{background:var(--panel2);border-radius:16px;padding:12px 16px}.subcard p{margin:0}.label{font-size:12px;color:var(--panel-dim);font-weight:600}
+.seg{display:flex;background:var(--panel2);border-radius:999px;padding:4px}.seg button{flex:1;background:transparent;color:var(--panel-dim);border-radius:999px;padding:7px 10px;font-weight:800;font-size:14px;min-height:36px}.seg button.on{background:var(--accent);color:var(--on-accent)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}.dot.blue{background:var(--telex)}.dot.orange{background:var(--charrua)}.dot.gray{background:#9aa5b1}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800}.badge.blue{background:rgba(94,168,255,.16);color:var(--telex)}.badge.orange{background:rgba(255,154,92,.16);color:var(--charrua)}.badge.gray{background:var(--surface2);color:var(--dim)}
+.kmchip{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;background:rgba(255,184,0,.18);color:var(--text);border-radius:999px;padding:5px 10px;font-size:14px;font-weight:600;margin-top:6px}.kmchip b{font-family:Archivo;font-weight:900}
+.photo-btn{position:relative;overflow:hidden;background:var(--accent);border-radius:24px;box-shadow:0 6px 18px rgba(255,184,0,.22)}
+.photo-btn .face{pointer-events:none;display:flex;align-items:center;justify-content:center;gap:12px;padding:20px;color:var(--on-accent);font-family:Archivo;font-size:20px;font-weight:900}
+.file-touch{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.action-btn{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:16px;color:var(--text);font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 10px;width:100%}
+.btn{border-radius:14px;padding:10px 14px;font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:7px}.btn.yellow{background:var(--accent);color:var(--on-accent)}.btn.dark{background:var(--panel);color:#fff;border:1px solid var(--border)}.btn.green{background:var(--success);color:#fff}.btn.soft{background:var(--surface2);color:var(--text)}.btn.ghost{background:transparent;color:var(--dim)}.btn.red{background:transparent;color:var(--danger)}.btn:disabled{opacity:.55}
+input[type=text],input[type=email],input[type=password],input[type=number],select,textarea{width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:12px 14px;outline:none;font-size:16px}input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,184,0,.35)}
+label.f{display:block;margin-top:12px}label.f span{display:block;font-size:13px;font-weight:700;color:var(--dim);margin-bottom:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border-radius:999px;padding:9px 14px;font-weight:800;background:var(--surface2);color:var(--dim);border:2px solid transparent}.chip.on.blue{border-color:var(--telex);color:var(--telex);background:rgba(94,168,255,.14)}.chip.on.orange{border-color:var(--charrua);color:var(--charrua);background:rgba(255,154,92,.14)}.chip.on.gray{border-color:var(--dim);color:var(--text)}
+.item{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:16px}.item+.item{margin-top:12px}
+.route-num{background:var(--panel);color:var(--accent);border-radius:999px;padding:5px 12px;font-family:Archivo;font-weight:900;font-size:14px;letter-spacing:.4px}
+details.card summary{cursor:pointer;font-family:Archivo;font-weight:800;list-style:none;display:flex;align-items:center;gap:8px}details.card summary::-webkit-details-marker{display:none}
+.sheet-wrap{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:60;display:none;align-items:flex-end;justify-content:center}.sheet-wrap.open{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:672px;max-height:92dvh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:448px;margin:auto;background:var(--panel);color:#fff;border:1px solid var(--border);border-radius:16px;padding:13px 16px;z-index:80;display:none;box-shadow:0 14px 34px rgba(0,0,0,.5);font-size:14px;font-weight:600}
+.queue-img{width:64px;height:80px;object-fit:cover;border-radius:16px;flex:none}.thumb{width:56px;height:56px;object-fit:cover;border-radius:14px;flex:none}
+.pulse{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}
+#map{height:320px;border-radius:24px;overflow:hidden;border:1px solid var(--border);z-index:0}.gmap{width:100%;height:384px;border:0;border-radius:24px}
+.pin-num{background:var(--accent);color:var(--on-accent);border:2px solid #fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font:900 15px Archivo;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.pin-you{background:#14181d;color:#fff;border:2px solid #fff;border-radius:999px;padding:4px 10px;font:800 12px system-ui;white-space:nowrap}
+.check{width:22px;height:22px;accent-color:var(--accent);flex:none;margin-top:2px}
+.filter{display:flex;gap:8px;flex-wrap:wrap}.filter button{border-radius:999px;padding:8px 14px;background:var(--surface2);color:var(--dim);font-weight:800;font-size:14px}.filter button.on{background:var(--accent);color:var(--on-accent)}
+.radio-card{display:flex;gap:10px;align-items:flex-start;background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:13px 14px;margin-top:10px;cursor:pointer}.radio-card input{width:20px;height:20px;accent-color:var(--accent);margin-top:2px}
+@media(max-width:380px){.big{font-size:40px}.grid2{gap:9px}main{padding-left:12px;padding-right:12px}}
+</style>
+</head>
+<body>
+<main>
+  <!-- LOGIN -->
+  <section id="auth" style="display:none">
+    <div class="panel" style="margin-top:8px">
+      <p style="margin:0;color:var(--accent);font-weight:900" class="display">🛵 VOLTRIX</p>
+      <h1 style="margin:6px 0 4px;font-size:30px">Leitor de Comanda</h1>
+      <p style="margin:0;color:var(--panel-dim);font-size:14px">Versão teste online — igual ao app, com sua conta e seu histórico separados.</p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Entrar / criar conta</h2>
+      <label class="f"><span>E-mail</span><input id="email" type="email" autocomplete="email" placeholder="seu@email.com"></label>
+      <label class="f"><span>Senha</span><input id="pass" type="password" autocomplete="current-password" placeholder="Sua senha"></label>
+      <button class="btn yellow" style="width:100%;margin-top:16px;padding:15px;font-size:16px" onclick="login()">Entrar</button>
+      <button class="btn soft" style="width:100%;margin-top:10px;padding:15px" onclick="signup()">Criar conta</button>
+      <p id="authMsg" class="muted" style="margin:12px 0 0"></p>
+    </div>
+    <p class="muted small" style="text-align:center;margin-top:14px">Cada amigo entra com a própria conta e vê só as próprias entregas.</p>
+  </section>
+
+  <!-- APP -->
+  <section id="app" style="display:none">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <div style="flex:1;min-width:0">
+        <p style="margin:0;font-family:Archivo;font-weight:900;font-size:19px">🛵 Leitor de Comanda</p>
+        <p id="who" class="muted small" style="margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></p>
+      </div>
+      <span class="badge gray">Teste online</span>
+      <button class="btn soft" onclick="logout()">Sair</button>
+    </div>
+    <p id="mode" class="muted small" style="margin:0 2px 12px"></p>
+
+    <!-- RESUMO -->
+    <section class="panel" aria-label="Resumo de ganhos">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
+        <p style="margin:0;font-size:14px;color:var(--panel-dim);font-weight:600">Hoje</p>
+        <p id="todayCount" style="margin:0;font-size:14px;color:var(--panel-dim)"></p>
+      </div>
+      <p class="big" id="todayTotal">R$ 0,00</p>
+      <div class="grid2" style="margin-top:14px">
+        <div class="subcard"><p class="label">Últimos 7 dias</p><p class="money" id="weekTotal" style="font-size:20px;margin-top:2px">R$ 0,00</p></div>
+        <div class="subcard"><p class="label">Este mês</p><p class="money" id="monthTotal" style="font-size:20px;margin-top:2px">R$ 0,00</p></div>
+      </div>
+      <div style="border-top:1px solid rgba(255,255,255,.1);margin-top:16px;padding-top:16px">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+          <p style="margin:0;font-weight:800;font-size:14px">Por loja</p>
+          <div class="seg" id="storePeriodSeg" role="group" aria-label="Período do resumo por loja">
+            <button data-p="today" class="on" onclick="setStorePeriod('today')">Hoje</button>
+            <button data-p="week" onclick="setStorePeriod('week')">7 dias</button>
+            <button data-p="month" onclick="setStorePeriod('month')">Mês</button>
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:12px">
+          <div class="subcard">
+            <p style="display:flex;align-items:center;gap:7px;font-weight:800;font-size:14px"><span class="dot blue"></span>Tele Xis</p>
+            <p class="money" id="telexTotal" style="font-size:20px;margin-top:4px">R$ 0,00</p>
+            <p class="label" id="telexCount" style="margin-top:2px">0 entregas</p>
+            <p id="telexKm" style="margin:3px 0 0;font-size:12px;font-weight:700;color:var(--accent)"></p>
+          </div>
+          <div class="subcard">
+            <p style="display:flex;align-items:center;gap:7px;font-weight:800;font-size:14px"><span class="dot orange"></span>Charrua Burger</p>
+            <p class="money" id="charruaTotal" style="font-size:20px;margin-top:4px">R$ 0,00</p>
+            <p class="label" id="charruaCount" style="margin-top:2px">0 entregas</p>
+            <p id="charruaKm" style="margin:3px 0 0;font-size:12px;font-weight:700;color:var(--accent)"></p>
+          </div>
+        </div>
+        <p id="otherStore" class="subcard" style="display:none;margin:10px 0 0;align-items:baseline;justify-content:space-between;font-size:14px"></p>
+      </div>
+    </section>
+
+    <!-- NOVA COMANDA -->
+    <section aria-label="Nova comanda" style="margin-top:16px">
+      <div class="photo-btn">
+        <div class="face">📷 Fotografar comanda</div>
+        <input class="file-touch" type="file" accept="image/*" capture="environment" aria-label="Fotografar comanda" onchange="addPhotos(this.files);this.value=''">
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="action-btn">🖼️ Galeria
+          <input class="file-touch" type="file" accept="image/*" multiple aria-label="Escolher comandas da galeria" onchange="addPhotos(this.files);this.value=''">
+        </div>
+        <button class="action-btn" onclick="openForm()">✏️ Digitar taxa</button>
+      </div>
+      <p class="muted" style="text-align:center;margin:9px 0 0">Pode fotografar uma comanda atrás da outra — elas entram na fila aqui embaixo.</p>
+      <p class="muted small" style="text-align:center;margin:5px 0 0">Nesta versão online a foto é lida por OCR grátis no aparelho: confira os dados antes de salvar.</p>
+    </section>
+
+    <!-- FILA -->
+    <section id="queueSection" aria-label="Comandas em leitura" style="margin-top:24px;display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <h2>Comandas na fila</h2><span id="queueStatus" class="muted pulse"></span>
+      </div>
+      <div id="queueList" style="margin-top:12px"></div>
+      <button id="saveAllBtn" class="btn dark" style="width:100%;margin-top:12px;padding:14px;display:none" onclick="saveAllQueue()">Salvar todas conferidas</button>
+    </section>
+
+    <!-- KM LOJA -->
+    <details class="card" style="margin-top:16px" id="storeKmDetails">
+      <summary>🧭 Km da loja até o cliente <span id="storeKmState" class="muted" style="margin-left:auto;font-family:system-ui;font-size:14px;font-weight:600"></span></summary>
+      <p class="muted" style="margin:10px 0 0">Cadastra uma vez o endereço de cada loja. Aí cada entrega mostra os <b style="color:var(--text)">km pelas ruas saindo da loja</b> até o cliente, com o tempo do trajeto.</p>
+      <div id="storeAddrBox" style="margin-top:12px"></div>
+    </details>
+
+    <!-- ROTA -->
+    <section aria-label="Rota de entregas" style="margin-top:30px">
+      <h2 style="font-size:19px">🧭 Rota de entregas</h2>
+      <p class="muted" style="margin:6px 0 0"><b style="color:var(--text)">Rota 1</b> é a entrega mais perto de onde você está, <b style="color:var(--text)">Rota 2</b> a mais perto da Rota 1, e assim por diante. O mapa abre aqui dentro do app.</p>
+      <div id="routeBox" style="margin-top:14px"></div>
+      <h3 style="margin:24px 0 4px;font-size:16px">Entregas da saída</h3>
+      <p class="muted" style="margin:0">Aqui ficam só as que ainda não foram entregues. Entregou alguma, mesmo com o endereço errado? Toca em <b style="color:var(--text)">Já entreguei</b> nela.</p>
+      <div id="pendingList" style="margin-top:12px"></div>
+      <div id="doneBox"></div>
+    </section>
+
+    <!-- HISTÓRICO -->
+    <section aria-label="Histórico de entregas" style="margin-top:30px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+        <h2 style="flex:1">Histórico</h2>
+        <button class="btn soft" onclick="openExport()">⬇️ Exportar histórico</button>
+        <button class="btn red" onclick="openDelete()">🗑️ Apagar histórico</button>
+      </div>
+      <div class="filter" style="margin-top:14px" id="histFilter">
+        <button data-f="all" class="on" onclick="setHistFilter('all')">Todas</button>
+        <button data-f="Tele Xis" onclick="setHistFilter('Tele Xis')">🔵 Tele Xis</button>
+        <button data-f="Charrua Burger" onclick="setHistFilter('Charrua Burger')">🟠 Charrua Burger</button>
+      </div>
+      <div id="historyList" style="margin-top:12px"></div>
+    </section>
+  </section>
+</main>
+
+<!-- FORM SHEET -->
+<div class="sheet-wrap" id="formWrap" role="dialog" aria-modal="true" aria-label="Conferir entrega">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;gap:10px"><h2 id="formTitle" style="flex:1">Digitar taxa</h2><button class="btn ghost" onclick="closeSheet('formWrap')" aria-label="Fechar">✕</button></div>
+    <img id="formPhoto" alt="Foto da comanda" style="display:none;width:100%;max-height:240px;object-fit:contain;border-radius:16px;margin-top:12px;background:#000">
+    <p class="muted small" style="margin:12px 0 6px;font-weight:700">Loja</p>
+    <div class="chips" id="storeChips">
+      <button class="chip blue" data-store="Tele Xis" onclick="pickStore('Tele Xis')">🔵 Tele Xis</button>
+      <button class="chip orange" data-store="Charrua Burger" onclick="pickStore('Charrua Burger')">🟠 Charrua Burger</button>
+      <button class="chip gray" data-store="Outra loja" onclick="pickStore('Outra loja')">Outra loja</button>
+    </div>
+    <div class="grid2">
+      <label class="f"><span>Taxa de entrega (R$)</span><input id="fFee" type="text" inputmode="decimal" placeholder="12,50"></label>
+      <label class="f"><span>Nº do pedido</span><input id="fOrder" type="text" placeholder="Opcional"></label>
+    </div>
+    <label class="f"><span>Cliente</span><input id="fCustomer" type="text" placeholder="Nome do cliente"></label>
+    <div class="grid2">
+      <label class="f"><span>Rua</span><input id="fStreet" type="text" placeholder="Rua / avenida"></label>
+      <label class="f"><span>Número</span><input id="fNumber" type="text" inputmode="numeric" placeholder="123"></label>
+    </div>
+    <div class="grid2">
+      <label class="f"><span>Bairro</span><input id="fHood" type="text" placeholder="Bairro"></label>
+      <label class="f"><span>Cidade</span><input id="fCity" type="text" placeholder="Cidade"></label>
+    </div>
+    <label class="f"><span>Complemento</span><input id="fComp" type="text" placeholder="Apto, bloco, referência (opcional)"></label>
+    <label class="f"><span>Endereço da loja (opcional — preenche o cadastro de km)</span><input id="fStoreAddr" type="text" placeholder="Endereço da loja, se vier na comanda"></label>
+    <p id="formMsg" style="color:var(--warning);font-size:14px;font-weight:600;margin:12px 0 0"></p>
+    <button class="btn yellow" style="width:100%;margin-top:16px;padding:15px;font-size:16px" onclick="saveForm()">Salvar entrega</button>
+    <button class="btn ghost" style="width:100%;margin-top:6px" onclick="closeSheet('formWrap')">Cancelar</button>
+  </div>
+</div>
+
+<!-- EXPORT SHEET -->
+<div class="sheet-wrap" id="exportWrap" role="dialog" aria-modal="true" aria-label="Exportar histórico">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">Exportar histórico</h2><button class="btn ghost" onclick="closeSheet('exportWrap')" aria-label="Fechar">✕</button></div>
+    <p class="muted" style="margin:8px 0 0">Escolhe o período e o formato. O PDF sai bem organizado, separado por loja e por dia.</p>
+    <p class="muted small" style="margin:16px 0 6px;font-weight:700">Período</p>
+    <div class="chips" id="exportPeriodChips">
+      <button class="chip gray" data-p="today" onclick="setExportPeriod('today')">Hoje</button>
+      <button class="chip gray" data-p="week" onclick="setExportPeriod('week')">Últimos 7 dias</button>
+      <button class="chip gray on" data-p="month" onclick="setExportPeriod('month')">Este mês</button>
+      <button class="chip gray" data-p="all" onclick="setExportPeriod('all')">Tudo</button>
+    </div>
+    <p class="muted small" style="margin:16px 0 6px;font-weight:700">Formato</p>
+    <label class="radio-card"><input type="radio" name="expFmt" value="pdf" checked onchange="renderExportPreview()"><span><b>PDF organizado</b><br><span class="muted small">Folha A4, resumo por loja, tabela por dia com km e total geral.</span></span></label>
+    <label class="radio-card"><input type="radio" name="expFmt" value="csv" onchange="renderExportPreview()"><span><b>Planilha CSV</b><br><span class="muted small">Para abrir no Excel / Google Planilhas.</span></span></label>
+    <p id="exportPreview" class="card" style="margin-top:16px;padding:13px 14px;font-weight:700"></p>
+    <button class="btn yellow" id="exportBtn" style="width:100%;margin-top:14px;padding:15px;font-size:16px" onclick="doExport()">Baixar PDF organizado</button>
+    <button class="btn soft" style="width:100%;margin-top:10px;padding:13px" onclick="doExport(true)">Compartilhar</button>
+  </div>
+</div>
+
+<!-- DELETE SHEET -->
+<div class="sheet-wrap" id="deleteWrap" role="dialog" aria-modal="true" aria-label="Apagar histórico">
+  <div class="sheet">
+    <div style="display:flex;align-items:center;gap:10px"><h2 style="flex:1">Apagar histórico</h2><button class="btn ghost" onclick="closeSheet('deleteWrap')" aria-label="Fechar">✕</button></div>
+    <p class="muted" style="margin:8px 0 0">Apaga só o período escolhido, incluindo as fotos. Não tem como desfazer — se quiser guardar uma cópia, exporta antes.</p>
+    <div id="deleteOptions" style="margin-top:8px"></div>
+    <button class="btn ghost" style="width:100%;margin-top:12px" onclick="closeSheet('deleteWrap')">Cancelar</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
 <script>
-const SUPABASE_URL='https://atfnlfakloctglqvarvo.supabase.co', SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0Zm5sZmFrbG9jdGdscXZhcnZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTkwNTEsImV4cCI6MjExMzM3NTA1MX0.fPyWSaL-ML8sr_fkFfKPF1i5hlzxSFkXshg1qq5A5Hw';
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-let user=null, items=[], cloud=true;
+const SUPABASE_URL='https://atfnlfakloctglqvarvo.supabase.co';
+const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0Zm5sZmFrbG9jdGdscXZhcnZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTkwNTEsImV4cCI6MjExMzM3NTA1MX0.fPyWSaL-ML8sr_fkFfKPF1i5hlzxSFkXshg1qq5A5Hw';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-function localKey(){return 'leitor-teste-'+user.id}
-function saveLocal(){localStorage.setItem(localKey(),JSON.stringify(items))}
-async function load(){
- const {data,error}=await sb.from('deliveries').select('*').order('created_at',{ascending:false});
- if(error){cloud=false;items=JSON.parse(localStorage.getItem(localKey())||'[]');$('mode').textContent='Modo teste: histórico salvo neste aparelho, separado por conta. Versão final sincroniza na nuvem.';}
- else{cloud=true;items=data.map(d=>({id:d.id,store:d.store,fee:d.fee_cents/100,customer:d.customer,address:d.address_raw,status:d.status,created_at:d.created_at}));$('mode').textContent='Histórico sincronizado na nuvem.';}
- render();
+const kmFmt=v=>Number(v).toFixed(1).replace('.',',')+' km';
+let user=null,items=[],cloud=false,queue=[],storePeriod='today',histFilter='all',exportPeriod='month';
+let formStore='Tele Xis',editingId=null,queueFormId=null,formPhotoData=null;
+let storeAddrs={}; // {'Tele Xis':'...','Charrua Burger':'...'}
+let routeState=null,mapView='google',leafletMap=null,selectedIds=null,manualStart='',startCoord=null,startLabel='Você';
+const STORES=['Tele Xis','Charrua Burger'];
+const storeClass=s=>s==='Tele Xis'?'blue':s==='Charrua Burger'?'orange':'gray';
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',4200)}
+function localKey(){return 'leitor-online-'+user.id}
+function addrKey(){return 'leitor-online-lojas-'+user.id}
+function persist(){try{localStorage.setItem(localKey(),JSON.stringify(items))}catch(e){/* foto grande: tenta sem fotos antigas */try{localStorage.setItem(localKey(),JSON.stringify(items.map(i=>({...i,photo:i.photo&&i.photo.length>120000?null:i.photo}))))}catch(_){}}}
+function persistAddrs(){localStorage.setItem(addrKey(),JSON.stringify(storeAddrs))}
+function addressLine(d){return [d.street&&d.number?d.street+', '+d.number:d.street,d.hood,d.city,d.comp].filter(Boolean).join(' — ')||d.address||''}
+function hasAddress(d){return Boolean((d.street||d.address||'').trim())}
+function startOfDay(d){const x=new Date(d);x.setHours(0,0,0,0);return x}
+function inPeriod(d,p){const t=new Date(d.created_at).getTime(),now=new Date();
+ if(p==='today')return t>=startOfDay(now).getTime();
+ if(p==='week')return t>=startOfDay(now).getTime()-6*864e5;
+ if(p==='month')return t>=new Date(now.getFullYear(),now.getMonth(),1).getTime();
+ return true}
+function sum(list){return list.reduce((s,i)=>s+Number(i.fee||0),0)}
+function kmSum(list){return list.reduce((s,i)=>s+(Number(i.km)||0),0)}
+
+/* ---------- Auth ---------- */
+async function login(){const{data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value});
+ $('authMsg').textContent=error?traduzAuth(error.message):'Entrando...';if(data&&data.user)show(data.user)}
+async function signup(){const{data,error}=await sb.auth.signUp({email:$('email').value.trim(),password:$('pass').value});
+ $('authMsg').textContent=error?traduzAuth(error.message):(data.session?'Conta criada!':'Conta criada. Confirme o e-mail se o sistema pedir, depois entre.');
+ if(data&&data.user&&data.session)show(data.user)}
+function traduzAuth(m){if(/invalid login/i.test(m))return'E-mail ou senha não conferem.';if(/already registered/i.test(m))return'Esse e-mail já tem conta — toca em Entrar.';if(/password/i.test(m))return'A senha precisa ter pelo menos 6 caracteres.';return m}
+async function logout(){await sb.auth.signOut();location.reload()}
+async function show(u){user=u;$('auth').style.display='none';$('app').style.display='block';$('who').textContent=u.email;
+ storeAddrs=JSON.parse(localStorage.getItem(addrKey())||'{}');
+ items=JSON.parse(localStorage.getItem(localKey())||'[]');
+ renderAll();await loadCloud();renderAll();computeMissingKm()}
+async function loadCloud(){
+ try{const{data,error}=await sb.from('deliveries').select('*').order('created_at',{ascending:false});
+  if(error)throw error;cloud=true;
+  const byId=new Map(items.map(i=>[i.id,i]));
+  for(const d of data){const local=byId.get(d.id);
+   const merged={...(local||{}),id:d.id,store:d.store||'Outra loja',fee:(d.fee_cents||0)/100,order:d.order_number||'',customer:d.customer||'',
+    street:d.street||'',number:d.street_number||'',hood:d.hood||d.neighborhood||'',city:d.city||'',comp:d.complement||'',address:d.address_raw||'',
+    status:d.status||'pending',created_at:d.created_at,lat:d.lat,lng:d.lng};
+   byId.set(d.id,merged)}
+  items=[...byId.values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));persist();
+  $('mode').textContent='Histórico sincronizado na nuvem, só na sua conta.';
+ }catch(e){cloud=false;$('mode').textContent='Modo teste: histórico salvo neste aparelho, separado por conta. Na versão final sincroniza na nuvem.'}}
+async function cloudUpsert(i){if(!cloud)return;
+ const row={id:i.id,user_id:user.id,fee_cents:Math.round(Number(i.fee||0)*100),store:i.store,order_number:i.order||null,customer:i.customer||null,
+  street:i.street||null,street_number:i.number||null,neighborhood:i.hood||null,city:i.city||null,complement:i.comp||null,
+  address_raw:addressLine(i)||null,source:i.source||'manual',status:i.status,lat:i.lat??null,lng:i.lng??null,created_at:i.created_at};
+ const{error}=await sb.from('deliveries').upsert(row);if(error)cloud=false}
+async function cloudDelete(id){if(!cloud)return;const{error}=await sb.from('deliveries').delete().eq('id',id);if(error)cloud=false}
+
+/* ---------- Render ---------- */
+function storeBadge(s){return `<span class="badge ${storeClass(s)}"><span class="dot ${storeClass(s)}"></span>${esc(s||'Outra loja')}</span>`}
+function kmChip(d){if(d.km==null)return hasAddress(d)&&STORES.includes(d.store)&&storeAddrs[d.store]?'<span class="kmchip pulse">🧭 calculando km da loja…</span>':'';
+ return `<span class="kmchip">🧭 <b>${kmFmt(d.km)}</b> da loja${d.minutes?' · ~'+Math.round(d.minutes)+' min':''}</span>`}
+function renderSummary(){
+ const today=items.filter(i=>inPeriod(i,'today')),week=items.filter(i=>inPeriod(i,'week')),month=items.filter(i=>inPeriod(i,'month'));
+ $('todayTotal').textContent=money(sum(today));
+ $('todayCount').textContent=today.length===1?'1 entrega':today.length+' entregas';
+ $('weekTotal').textContent=money(sum(week));$('monthTotal').textContent=money(sum(month));
+ document.querySelectorAll('#storePeriodSeg button').forEach(b=>b.classList.toggle('on',b.dataset.p===storePeriod));
+ const list=items.filter(i=>inPeriod(i,storePeriod));
+ for(const[store,pre]of[['Tele Xis','telex'],['Charrua Burger','charrua']]){
+  const l=list.filter(i=>i.store===store);
+  $(pre+'Total').textContent=money(sum(l));
+  $(pre+'Count').textContent=l.length===1?'1 entrega':l.length+' entregas';
+  const k=kmSum(l);$(pre+'Km').textContent=k>0?'🧭 '+kmFmt(k)+' da loja até os clientes':'';
+ }
+ const other=list.filter(i=>!STORES.includes(i.store));
+ const ob=$('otherStore');
+ if(other.length){ob.style.display='flex';ob.innerHTML=`<span style="color:var(--panel-dim);font-weight:600">Outras lojas · ${other.length}</span><span class="money">${money(sum(other))}</span>`}
+ else ob.style.display='none';
 }
-function render(){
- const total=items.reduce((s,i)=>s+Number(i.fee||0),0), km=items.reduce((s,i)=>s+Number(i.km||0),0);
- $('summary').textContent=items.length+' entregas • '+money(total)+' em taxas • '+km.toFixed(1).replace('.',',')+' km';
- $('list').innerHTML=items.map((i,x)=>`<div class="item"><b>${i.store||''}</b> — ${money(i.fee)}<br>${i.customer||''}<br><small>${i.address||''} ${i.km?'• '+i.km+' km':''} • ${i.status==='delivered'?'Entregue':'Pendente'}</small><div class="row"><button class="green" onclick="done(${x})">Já entreguei</button><button onclick="del(${x})">Apagar</button></div></div>`).join('')||'<p>Nenhuma entrega ainda.</p>';
+function renderStoreAddrs(){
+ $('storeAddrBox').innerHTML=STORES.map(s=>`
+  <div style="background:var(--bg);border:1px solid var(--border);border-radius:16px;padding:12px;margin-top:10px">
+   <p style="margin:0;display:flex;align-items:center;gap:8px;font-weight:800"><span class="dot ${storeClass(s)}"></span>${s}
+   ${storeAddrs[s]?'<span class="badge" style="background:rgba(47,191,113,.16);color:var(--success)">✓ cadastrado</span>':''}</p>
+   <input type="text" id="addr-${storeClass(s)}" placeholder="Endereço do ${s} (rua, número, bairro, cidade)" value="${esc(storeAddrs[s]||'')}" style="margin-top:10px;background:var(--surface)">
+   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+    <button class="btn dark" onclick="saveStoreAddr('${s}')">Salvar endereço</button>
+    ${storeAddrs[s]?`<button class="btn red" onclick="clearStoreAddr('${s}')">Apagar</button>`:''}
+   </div>
+  </div>`).join('');
+ const done=STORES.filter(s=>storeAddrs[s]).length;
+ $('storeKmState').textContent=done===2?'2 lojas cadastradas ✓':done===1?'1 de 2 lojas':'cadastrar uma vez';
 }
-async function add(){
- const item={id:crypto.randomUUID(),store:$('store').value,fee:parseFloat($('fee').value.replace(',','.'))||0,customer:$('customer').value,address:$('address').value,km:parseFloat($('km').value.replace(',','.'))||0,status:'pending',created_at:new Date().toISOString()};
- if(cloud){const {error}=await sb.from('deliveries').insert({user_id:user.id,fee_cents:Math.round(item.fee*100),store:item.store,customer:item.customer,address_raw:item.address,source:'manual',status:'pending'}); if(error){cloud=false;}}
- items.unshift(item); if(!cloud)saveLocal(); render(); alert('Entrega salva!');
+async function saveStoreAddr(store){const v=$('addr-'+storeClass(store)).value.trim();if(!v)return toast('Digita o endereço da loja primeiro.');
+ storeAddrs[store]=v;persistAddrs();renderStoreAddrs();toast('Endereço do '+store+' salvo. Calculando os km…');
+ items.forEach(i=>{if(i.store===store){i.km=null;i.minutes=null}});persist();renderAll();computeMissingKm(true)}
+function clearStoreAddr(store){delete storeAddrs[store];persistAddrs();renderStoreAddrs();renderAll()}
+
+function deliveryCard(d,opts={}){
+ const addr=addressLine(d);
+ return `<article class="item" ${opts.id?`id="${opts.id}"`:''}>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+   ${opts.routeNumber?`<span class="route-num">ROTA ${opts.routeNumber}</span>`:''}
+   ${storeBadge(d.store)}
+   ${d.status==='delivered'?'<span class="badge" style="background:rgba(47,191,113,.16);color:var(--success)">✓ Entregue</span>':'<span class="badge gray">Pendente</span>'}
+   <span class="money" style="margin-left:auto;font-size:18px">${money(d.fee)}</span>
+  </div>
+  <div style="display:flex;gap:12px;margin-top:10px">
+   ${d.photo?`<img class="thumb" src="${d.photo}" alt="Foto da comanda">`:''}
+   <div style="min-width:0;flex:1">
+    <p style="margin:0;font-weight:700">${esc(d.customer||d.store||'Entrega')}${d.order?` <span class="muted" style="font-weight:500">· Pedido ${esc(d.order)}</span>`:''}</p>
+    <p class="muted" style="margin:3px 0 0;word-break:break-word">${esc(addr)||'Sem endereço'}</p>
+    ${!hasAddress(d)?'<p style="margin:4px 0 0;color:var(--warning);font-size:14px;font-weight:600">⚠️ Sem endereço — não entra na rota até corrigir.</p>':''}
+    ${kmChip(d)}
+    ${opts.legKm!=null?`<p class="muted small" style="margin:5px 0 0">↳ ${kmFmt(opts.legKm)} ${opts.routeNumber===1?'de você':'da Rota '+(opts.routeNumber-1)}${opts.legMin?' · ~'+Math.round(opts.legMin)+' min':''}</p>`:''}
+    <p class="muted small" style="margin:5px 0 0">${new Date(d.created_at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</p>
+   </div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+   ${hasAddress(d)?`<a class="btn dark" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addr)}">🧭 Navegar</a>`:''}
+   ${d.status!=='delivered'?`<button class="btn green" onclick="markDelivered('${d.id}')">✓ Já entreguei</button>`:''}
+   <button class="btn soft" onclick="openForm('${d.id}')">Corrigir</button>
+   <button class="btn red" onclick="deleteItem('${d.id}')">Apagar</button>
+  </div>
+ </article>`;
 }
-async function done(x){items[x].status='delivered'; if(cloud)await sb.from('deliveries').update({status:'delivered'}).eq('id',items[x].id); else saveLocal(); render();}
-async function del(x){if(cloud)await sb.from('deliveries').delete().eq('id',items[x].id); items.splice(x,1); if(!cloud)saveLocal(); render();}
-function exportCSV(){const csv='loja;taxa;cliente;endereco;km;status\n'+items.map(i=>[i.store,i.fee,i.customer,i.address,i.km||'',i.status].join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='entregas.csv';a.click();}
-async function login(){const {data,error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('pass').value});$('msg').textContent=error?error.message:'Entrando...';if(data.user)show(data.user);}
-async function signup(){const {data,error}=await sb.auth.signUp({email:$('email').value,password:$('pass').value});$('msg').textContent=error?error.message:(data.session?'Conta criada!':'Conta criada. Confirme o e-mail se o sistema pedir, depois entre.');if(data.user&&data.session)show(data.user);}
-async function logout(){await sb.auth.signOut();location.reload();}
-function show(u){user=u;$('auth').style.display='none';$('app').style.display='block';$('who').textContent=u.email;load();}
-$('photo').onchange=e=>{const f=e.target.files[0];if(f)$('preview').src=URL.createObjectURL(f);};
-sb.auth.getSession().then(({data})=>{if(data.session)show(data.session.user);});
-</script></body></html>
+function pendingToday(){const today=items.filter(i=>inPeriod(i,'today'));
+ return (today.length?today:items).filter(i=>i.status!=='delivered')}
+function renderPending(){
+ const list=pendingToday();
+ if(selectedIds==null)selectedIds=new Set(list.filter(hasAddress).map(i=>i.id));
+ $('pendingList').innerHTML=list.length?list.map(d=>`
+  <div style="display:flex;gap:10px;align-items:flex-start">
+   <input class="check" type="checkbox" ${selectedIds.has(d.id)?'checked':''} ${hasAddress(d)?'':'disabled'}
+     onchange="toggleSelected('${d.id}',this.checked)" aria-label="Incluir na rota: ${esc(d.customer||d.store||'entrega')}" style="margin-top:20px">
+   <div style="flex:1;min-width:0">${deliveryCard(d)}</div>
+  </div>`).join('')
+  :'<div class="card"><p style="margin:0" class="muted">Nenhuma entrega pendente. Fotografa uma comanda aqui em cima pra começar. 🛵</p></div>';
+ const done=items.filter(i=>inPeriod(i,'today')&&i.status==='delivered');
+ $('doneBox').innerHTML=done.length?`<h3 style="margin:26px 0 4px;font-size:16px">✓ Entregas concluídas</h3>
+  <p class="muted" style="margin:0">Registro do que já foi entregue hoje — não volta pra rota.</p>
+  <div style="margin-top:12px">${done.map(d=>deliveryCard(d)).join('')}</div>`:'';
+}
+function toggleSelected(id,on){on?selectedIds.add(id):selectedIds.delete(id);routeState=null;renderRoute()}
+function renderHistory(){
+ document.querySelectorAll('#histFilter button').forEach(b=>b.classList.toggle('on',b.dataset.f===histFilter));
+ const list=items.filter(i=>histFilter==='all'||i.store===histFilter);
+ $('historyList').innerHTML=list.length?list.map(d=>deliveryCard(d)).join('')
+  :'<div class="card"><p style="margin:0" class="muted">Nenhuma entrega aqui ainda.</p></div>';
+}
+function setStorePeriod(p){storePeriod=p;renderSummary()}
+function setHistFilter(f){histFilter=f;renderHistory()}
+function renderAll(){renderSummary();renderStoreAddrs();renderPending();renderHistory();renderRoute();renderQueue()}
+
+/* ---------- Ações nas entregas ---------- */
+async function markDelivered(id){const d=items.find(i=>i.id===id);if(!d)return;
+ d.status='delivered';d.delivered_at=new Date().toISOString();selectedIds&&selectedIds.delete(id);
+ if(routeState)routeState.stops=routeState.stops.filter(s=>s.id!==id);
+ persist();renderAll();cloudUpsert(d);toast('Entrega concluída — foi para Entregas concluídas ✓')}
+async function deleteItem(id){const d=items.find(i=>i.id===id);if(!d)return;
+ if(!confirm('Apagar esta entrega do histórico?'))return;
+ items=items.filter(i=>i.id!==id);selectedIds&&selectedIds.delete(id);
+ if(routeState)routeState.stops=routeState.stops.filter(s=>s.id!==id);
+ persist();renderAll();cloudDelete(id);toast('Entrega apagada.')}
+
+/* ---------- Formulário conferir / digitar ---------- */
+function closeSheet(id){$(id).classList.remove('open')}
+function pickStore(s){formStore=s;document.querySelectorAll('#storeChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.store===s))}
+function fillForm(d={}){pickStore(d.store||'Tele Xis');
+ $('fFee').value=d.fee!=null&&d.fee!==''?String(d.fee).replace('.',','):'';
+ $('fOrder').value=d.order||'';$('fCustomer').value=d.customer||'';
+ $('fStreet').value=d.street||d.address||'';$('fNumber').value=d.number||'';
+ $('fHood').value=d.hood||'';$('fCity').value=d.city||'';$('fComp').value=d.comp||'';
+ $('fStoreAddr').value=d.storeAddr||'';$('formMsg').textContent='';
+ formPhotoData=d.photo||null;
+ const img=$('formPhoto');if(formPhotoData){img.src=formPhotoData;img.style.display='block'}else img.style.display='none'}
+function openForm(id){editingId=id||null;queueFormId=null;
+ const d=id?items.find(i=>i.id===id):null;
+ $('formTitle').textContent=d?'Corrigir entrega':'Digitar taxa';
+ fillForm(d||{});$('formWrap').classList.add('open')}
+function openQueueForm(qid){const q=queue.find(x=>x.id===qid);if(!q)return;
+ editingId=null;queueFormId=qid;$('formTitle').textContent='Conferir e salvar';
+ fillForm({...q.parsed,photo:q.photo});$('formWrap').classList.add('open')}
+async function saveForm(){
+ const fee=parseFloat($('fFee').value.replace(/[^\d,.-]/g,'').replace(',','.'));
+ if(isNaN(fee)||fee<0){$('formMsg').textContent='Coloca a taxa de entrega pra salvar (ex.: 12,50).';return}
+ const data={store:formStore,fee,order:$('fOrder').value.trim(),customer:$('fCustomer').value.trim(),
+  street:$('fStreet').value.trim(),number:$('fNumber').value.trim(),hood:$('fHood').value.trim(),
+  city:$('fCity').value.trim(),comp:$('fComp').value.trim()};
+ const storeAddr=$('fStoreAddr').value.trim();
+ if(storeAddr&&STORES.includes(formStore)&&!storeAddrs[formStore]){storeAddrs[formStore]=storeAddr;persistAddrs()}
+ let item;
+ if(editingId){item=items.find(i=>i.id===editingId);Object.assign(item,data,{lat:null,lng:null,km:null,minutes:null})}
+ else{item={id:crypto.randomUUID(),...data,status:'pending',created_at:new Date().toISOString(),photo:formPhotoData,source:queueFormId?'photo':'manual'};
+  items.unshift(item);if(selectedIds&&hasAddress(item))selectedIds.add(item.id)}
+ if(queueFormId)queue=queue.filter(q=>q.id!==queueFormId);
+ persist();closeSheet('formWrap');renderAll();cloudUpsert(item);
+ toast('Entrega salva ✓');computeMissingKm();buildRoute(true);
+}
+
+/* ---------- Fila de fotos + OCR grátis ---------- */
+function shrinkPhoto(file){return new Promise(res=>{const url=URL.createObjectURL(file);const img=new Image();
+ img.onload=()=>{const scale=Math.min(1,900/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  res(c.toDataURL('image/jpeg',.72))};
+ img.onerror=()=>res(null);img.src=url})}
+async function addPhotos(files){const list=[...files];if(!list.length)return;
+ for(const f of list){const photo=await shrinkPhoto(f);
+  queue.push({id:crypto.randomUUID(),photo,status:'aguardando',parsed:{},error:null})}
+ renderQueue();toast(list.length===1?'Comanda na fila 📷':' '+list.length+' comandas na fila 📷');processQueue()}
+let ocrBusy=false,ocrWorker=null;
+async function processQueue(){if(ocrBusy)return;const q=queue.find(x=>x.status==='aguardando');if(!q)return;
+ ocrBusy=true;q.status='lendo';renderQueue();
+ try{
+  if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+  if(!ocrWorker)ocrWorker=await Tesseract.createWorker('por');
+  const{data}=await ocrWorker.recognize(q.photo);
+  q.parsed=parseReceipt(data.text||'');q.status='conferir';
+ }catch(e){q.status='erro';q.error='Não consegui ler essa foto aqui — toca em Digitar dados.'}
+ ocrBusy=false;renderQueue();processQueue()}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+function parseReceipt(text){
+ const t=text.replace(/\r/g,'');const low=t.toLowerCase();const out={};
+ out.store=/charrua/.test(low)?'Charrua Burger':/tele\s?xis|telex/.test(low)?'Tele Xis':'Tele Xis';
+ const feeMatch=low.match(/(?:taxa(?:\s+de)?\s+entrega|entrega|frete)[^\d]{0,24}r?\$?\s*(\d{1,3}[.,]\d{2})/)
+   ||low.match(/r\$\s*(\d{1,3}[.,]\d{2})\s*(?:taxa|entrega)/);
+ if(feeMatch)out.fee=parseFloat(feeMatch[1].replace(',','.'));
+ const order=low.match(/(?:pedido|order|n[ºo.]?)\s*#?\s*(\d{2,})/);if(order)out.order=order[1];
+ const lines=t.split('\n').map(l=>l.trim()).filter(Boolean);
+ const addrLine=lines.find(l=>/\b(rua|av\.?|avenida|travessa|alameda|estrada)\b/i.test(l)&&/\d/.test(l));
+ if(addrLine){const m=addrLine.match(/^(.*?)[,\s]+(\d{1,6})\b(.*)$/);
+  if(m){out.street=m[1].replace(/^(endereço|entrega|cliente)\s*:\s*/i,'').trim();out.number=m[2];
+   const rest=m[3].replace(/^[-,–\s]+/,'').trim();if(rest)out.hood=rest.split(',')[0].trim()}
+  else out.street=addrLine}
+ const cust=lines.find(l=>/^(cliente|nome)\s*:/i.test(l));
+ if(cust)out.customer=cust.replace(/^(cliente|nome)\s*:\s*/i,'').trim();
+ return out}
+function renderQueue(){const sec=$('queueSection');if(!sec)return;
+ sec.style.display=queue.length?'block':'none';
+ const reading=queue.some(q=>q.status==='lendo'||q.status==='aguardando');
+ $('queueStatus').textContent=reading?'lendo as fotos…':'';
+ $('queueList').innerHTML=queue.map(q=>`<div class="item" style="display:flex;gap:12px">
+   ${q.photo?`<img class="queue-img" src="${q.photo}" alt="Foto da comanda">`:''}
+   <div style="flex:1;min-width:0">
+    ${q.status==='lendo'||q.status==='aguardando'?'<p class="pulse" style="margin:0;font-weight:700">Lendo a comanda…</p><p class="muted" style="margin:4px 0 0">Pode fotografar a próxima enquanto isso.</p>':''}
+    ${q.status==='conferir'?`<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center">${storeBadge(q.parsed.store)}
+      ${q.parsed.fee!=null?`<span class="money" style="font-size:18px">${money(q.parsed.fee)}</span>`:'<span style="color:var(--warning);font-weight:700">taxa não achada</span>'}</p>
+      <p class="muted" style="margin:5px 0 0;word-break:break-word">${esc([q.parsed.customer,addressLine(q.parsed)].filter(Boolean).join(' — '))||'Confira os dados antes de salvar.'}</p>`:''}
+    ${q.status==='erro'?`<p style="margin:0;font-weight:700;color:var(--danger)">Não consegui ler essa comanda</p><p class="muted" style="margin:4px 0 0">${esc(q.error||'')}</p>`:''}
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+     ${q.status==='conferir'?`<button class="btn yellow" onclick="openQueueForm('${q.id}')">Conferir e salvar</button>`:''}
+     ${q.status==='erro'?`<button class="btn yellow" onclick="openQueueForm('${q.id}')">Digitar dados</button>`:''}
+     <button class="btn red" onclick="queue=queue.filter(x=>x.id!=='${q.id}');renderQueue()">Descartar</button>
+    </div>
+   </div></div>`).join('');
+ const ready=queue.filter(q=>q.status==='conferir'&&q.parsed.fee!=null);
+ const btn=$('saveAllBtn');btn.style.display=ready.length>1?'block':'none';
+ btn.textContent='Salvar todas conferidas ('+ready.length+')'}
+async function saveAllQueue(){const ready=queue.filter(q=>q.status==='conferir'&&q.parsed.fee!=null);
+ for(const q of ready){const item={id:crypto.randomUUID(),store:q.parsed.store||'Tele Xis',fee:q.parsed.fee,
+   order:q.parsed.order||'',customer:q.parsed.customer||'',street:q.parsed.street||'',number:q.parsed.number||'',
+   hood:q.parsed.hood||'',city:q.parsed.city||'',comp:'',status:'pending',created_at:new Date().toISOString(),photo:q.photo,source:'photo'};
+  items.unshift(item);if(selectedIds&&hasAddress(item))selectedIds.add(item.id);cloudUpsert(item)}
+ queue=queue.filter(q=>!ready.includes(q));persist();renderAll();
+ toast(ready.length+' entregas salvas ✓');computeMissingKm();buildRoute(true)}
+
+/* ---------- Geocodificação + ruas (grátis: Nominatim/OSRM) ---------- */
+const geoCache=JSON.parse(localStorage.getItem('leitor-geo-cache')||'{}');
+async function geocode(query){if(!query)return null;const key=query.toLowerCase().trim();
+ if(geoCache[key])return geoCache[key];
+ try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q='+encodeURIComponent(query));
+  const j=await r.json();if(!j.length)return null;
+  const c={lat:+j[0].lat,lng:+j[0].lon};geoCache[key]=c;
+  localStorage.setItem('leitor-geo-cache',JSON.stringify(geoCache));return c}catch(e){return null}}
+async function osrmRoute(coords){ // [{lat,lng}] -> {km,minutes,legs:[{km,minutes}],geometry}
+ const path=coords.map(c=>c.lng+','+c.lat).join(';');
+ const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+path+'?overview=full&geometries=geojson');
+ const j=await r.json();if(j.code!=='Ok'||!j.routes.length)throw new Error('osrm');
+ const route=j.routes[0];
+ return{km:route.distance/1000,minutes:route.duration/60,
+  legs:route.legs.map(l=>({km:l.distance/1000,minutes:l.duration/60})),
+  geometry:route.geometry.coordinates.map(c=>[c[1],c[0]])}}
+const haversine=(a,b)=>{const R=6371,dLa=(b.lat-a.lat)*Math.PI/180,dLo=(b.lng-a.lng)*Math.PI/180;
+ const h=Math.sin(dLa/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)**2;
+ return 2*R*Math.asin(Math.sqrt(h))};
+
+let kmBusy=false;
+async function computeMissingKm(force){
+ if(kmBusy)return;kmBusy=true;
+ try{
+  for(const d of items){
+   if(!STORES.includes(d.store)||!storeAddrs[d.store]||!hasAddress(d))continue;
+   if(d.km!=null&&!force)continue;
+   const from=await geocode(storeAddrs[d.store]);
+   const to=(d.lat!=null&&d.lng!=null)?{lat:d.lat,lng:d.lng}:await geocode(addressLine(d));
+   if(!from||!to)continue;
+   d.lat=to.lat;d.lng=to.lng;
+   try{const r=await osrmRoute([from,to]);d.km=Math.round(r.km*10)/10;d.minutes=Math.round(r.minutes)}
+   catch(e){d.km=Math.round(haversine(from,to)*13)/10;d.minutes=null}
+   persist();renderSummary();renderPending();renderHistory();
+   await new Promise(r=>setTimeout(r,350)); // respeita o serviço grátis
+  }
+ }finally{kmBusy=false;renderAll()}
+}
+
+/* ---------- Rota ---------- */
+function selectedPending(){return pendingToday().filter(d=>selectedIds&&selectedIds.has(d.id)&&hasAddress(d))}
+function renderRoute(){
+ const box=$('routeBox');const sel=selectedPending();const unlocated=pendingToday().filter(d=>!hasAddress(d));
+ let html='';
+ if(!pendingToday().length){
+  html=`<div class="card"><ol style="margin:0;padding-left:0;list-style:none" class="muted">
+   <li>🟡 <b style="color:var(--text)">1.</b> Fotografa as comandas da saída aqui em cima.</li>
+   <li style="margin-top:8px">🟡 <b style="color:var(--text)">2.</b> A rota monta sozinha: a mais perto de você primeiro.</li>
+   <li style="margin-top:8px">🟡 <b style="color:var(--text)">3.</b> Segue Rota 1, Rota 2, Rota 3… e toca em Já entreguei.</li></ol></div>`;
+ }else if(!routeState||!routeState.stops.length){
+  html=`<div class="card">
+   <p style="margin:0;font-weight:800">${sel.length} ${sel.length===1?'entrega selecionada':'entregas selecionadas'} pra rota</p>
+   <p class="muted" style="margin:6px 0 0">Monta a melhor ordem a partir de onde você está.</p>
+   <button class="btn yellow" style="width:100%;margin-top:14px;padding:15px;font-size:16px" onclick="buildRoute()">🧭 Montar rota pela minha localização</button>
+   <div style="display:flex;gap:8px;margin-top:10px">
+    <input type="text" id="manualStart" placeholder="Ou digita o endereço de partida" value="${esc(manualStart)}">
+    <button class="btn soft" style="flex:none" onclick="buildRoute(false,true)">Usar</button>
+   </div>
+   <p id="routeMsg" class="muted" style="margin:10px 0 0"></p></div>`;
+ }else{
+  const stops=routeState.stops.map(id=>items.find(i=>i.id===id)).filter(Boolean);
+  const totalKm=routeState.legs.reduce((s,l)=>s+l.km,0),totalMin=routeState.legs.reduce((s,l)=>s+l.minutes,0);
+  const origin=startCoord?startCoord.lat+','+startCoord.lng:manualStart;
+  const dest=stops.map(d=>d.lat!=null?d.lat+','+d.lng:addressLine(d)).join(' to:');
+  const gsrc='https://www.google.com/maps?'+new URLSearchParams({saddr:origin,daddr:dest,output:'embed'});
+  const full='https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(addressLine(stops[stops.length-1]))+
+    (stops.length>1?'&waypoints='+encodeURIComponent(stops.slice(0,-1).map(addressLine).join('|')):'');
+  html=`<p style="margin:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px">
+    <b class="display">Rota pronta — segue a ordem</b>
+    <span class="muted">${stops.length} paradas · ${kmFmt(totalKm)} · ~${Math.round(totalMin)} min</span></p>
+   <div class="seg" style="background:var(--surface2);margin-top:12px" role="group" aria-label="Escolher mapa da rota">
+    <button class="${mapView==='google'?'on':''}" onclick="mapView='google';renderRoute()">📍 Google Maps</button>
+    <button class="${mapView==='numerado'?'on':''}" onclick="mapView='numerado';renderRoute()">🧭 Mapa numerado</button>
+   </div>
+   <div style="margin-top:12px">${mapView==='google'
+     ?`<iframe class="gmap" title="Google Maps com a rota das entregas" src="${gsrc}" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+       <p class="muted" style="margin:8px 0 0">Google Maps dentro do app, rota pelas ruas na ordem Rota 1, 2, 3… Se não carregar, toca em “Mapa numerado”.</p>`
+     :`<div id="map"></div><p class="muted" style="margin:8px 0 0">A linha amarela é o caminho pelas ruas. Os números são a ordem da rota.</p>`}
+   </div>
+   <a class="btn dark" style="width:100%;margin-top:12px;padding:15px;font-size:16px;text-decoration:none" target="_blank" rel="noopener" href="${full}">🧭 Abrir rota completa no Google Maps</a>
+   <div style="margin-top:14px">${stops.map((d,i)=>deliveryCard(d,{routeNumber:i+1,legKm:routeState.legs[i]?.km,legMin:routeState.legs[i]?.minutes,id:'rota-parada-'+d.id})).join('')}</div>
+   <button class="btn soft" style="width:100%;margin-top:12px;padding:13px" onclick="routeState=null;renderRoute()">Remontar rota</button>`;
+ }
+ if(unlocated.length)html+=`<div class="card" style="margin-top:14px">
+   <p style="margin:0;font-weight:800;color:var(--warning)">⚠️ Não entraram na rota</p>
+   <p class="muted" style="margin:6px 0 0">Sem endereço completo. Corrige pra entrar na rota — ou toca em Já entreguei se já entregou.</p>
+   <div style="margin-top:12px">${unlocated.map(d=>deliveryCard(d)).join('')}</div></div>`;
+ box.innerHTML=html;
+ if(routeState&&routeState.stops.length&&mapView==='numerado')drawNumberedMap();
+}
+async function drawNumberedMap(){
+ if(!window.L)await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+ const el=$('map');if(!el)return;
+ if(leafletMap){leafletMap.remove();leafletMap=null}
+ leafletMap=L.map(el,{scrollWheelZoom:false});
+ L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO'}).addTo(leafletMap);
+ const pts=[];
+ if(startCoord){pts.push([startCoord.lat,startCoord.lng]);
+  L.marker([startCoord.lat,startCoord.lng],{icon:L.divIcon({className:'',html:'<div class="pin-you">● Você</div>',iconSize:null})}).addTo(leafletMap)}
+ routeState.stops.forEach((id,i)=>{const d=items.find(x=>x.id===id);if(!d||d.lat==null)return;
+  pts.push([d.lat,d.lng]);
+  L.marker([d.lat,d.lng],{icon:L.divIcon({className:'',html:`<div class="pin-num">${i+1}</div>`,iconSize:[32,32],iconAnchor:[16,16]})})
+   .addTo(leafletMap).on('click',()=>document.getElementById('rota-parada-'+id)?.scrollIntoView({behavior:'smooth',block:'center'}))});
+ if(routeState.geometry)L.polyline(routeState.geometry,{color:'#ffb800',weight:5,opacity:.95}).addTo(leafletMap);
+ else if(pts.length>1)L.polyline(pts,{color:'#ffb800',weight:4,dashArray:'6 6'}).addTo(leafletMap);
+ if(pts.length)leafletMap.fitBounds(pts,{padding:[36,36]});
+ setTimeout(()=>leafletMap&&leafletMap.invalidateSize(),150);
+}
+async function buildRoute(silent,useManual){
+ const sel=selectedPending();if(!sel.length){if(!silent)toast('Seleciona pelo menos uma entrega com endereço.');return}
+ const msg=$('routeMsg');if(msg)msg.textContent='Montando a rota…';
+ try{
+  if(useManual){manualStart=$('manualStart').value.trim();
+   startCoord=await geocode(manualStart);startLabel=manualStart||'Partida';
+   if(!startCoord)throw new Error('Não achei esse endereço de partida. Confere e tenta de novo.')}
+  else if(!startCoord||!silent){
+   startCoord=await new Promise((res,rej)=>{
+    if(!navigator.geolocation)return rej(new Error('sem gps'));
+    navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude}),
+     ()=>rej(new Error('gps negado')),{timeout:9000,maximumAge:60000})}).catch(()=>null);
+   startLabel='Você';
+   if(!startCoord){if(msg)msg.textContent='Não consegui sua localização. Digita o endereço de partida aqui embaixo.';
+    if(!silent)toast('GPS não liberou — digita o endereço de partida.');return}
+  }
+  for(const d of sel){if(d.lat==null){const c=await geocode(addressLine(d));
+    if(c){d.lat=c.lat;d.lng=c.lng}await new Promise(r=>setTimeout(r,300))}}
+  const located=sel.filter(d=>d.lat!=null);
+  if(!located.length)throw new Error('Não localizei os endereços no mapa. Confere rua, número e cidade.');
+  // ordem: mais perto de você, depois mais perto da anterior
+  const rest=[...located],order=[];let cur=startCoord;
+  while(rest.length){let bi=0,bd=1e9;rest.forEach((d,i)=>{const dist=haversine(cur,d);if(dist<bd){bd=dist;bi=i}});
+   const next=rest.splice(bi,1)[0];order.push(next);cur=next}
+  let legs,geometry=null;
+  try{const r=await osrmRoute([startCoord,...order]);legs=r.legs;geometry=r.geometry}
+  catch(e){legs=order.map((d,i)=>({km:haversine(i?order[i-1]:startCoord,d),minutes:haversine(i?order[i-1]:startCoord,d)*2.5}))}
+  routeState={stops:order.map(d=>d.id),legs,geometry};
+  persist();renderAll();
+  if(!silent)toast('Rota pronta: '+order.length+(order.length===1?' parada':' paradas')+' 🧭');
+ }catch(e){if(msg)msg.textContent=e.message;if(!silent)toast(e.message)}
+}
+
+/* ---------- Exportar PDF / CSV ---------- */
+const PERIOD_LABEL={today:'Hoje',week:'Últimos 7 dias',month:'Este mês',all:'Todo o histórico'};
+function openExport(){$('exportWrap').classList.add('open');renderExportPreview()}
+function setExportPeriod(p){exportPeriod=p;renderExportPreview()}
+function exportList(){return items.filter(i=>inPeriod(i,exportPeriod))
+ .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))}
+function renderExportPreview(){
+ document.querySelectorAll('#exportPeriodChips .chip').forEach(c=>c.classList.toggle('on',c.dataset.p===exportPeriod));
+ const list=exportList();const fmt=document.querySelector('input[name=expFmt]:checked').value;
+ $('exportPreview').textContent=list.length
+  ?`${list.length} ${list.length===1?'entrega':'entregas'} · ${money(sum(list))} em taxas · ${kmFmt(kmSum(list))} da loja`
+  :'Nenhuma entrega nesse período.';
+ $('exportBtn').textContent=fmt==='pdf'?'Baixar PDF organizado':'Baixar planilha CSV';
+ $('exportBtn').disabled=!list.length;
+}
+function csvBlob(list){
+ const head='Data;Hora;Loja;Pedido;Cliente;Endereço;Km da loja;Minutos;Taxa (R$);Status';
+ const rows=list.map(d=>{const dt=new Date(d.created_at);
+  return[dt.toLocaleDateString('pt-BR'),dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
+   d.store,d.order||'',d.customer||'',addressLine(d),d.km!=null?String(d.km).replace('.',','):'',
+   d.minutes??'',String(Number(d.fee||0).toFixed(2)).replace('.',','),d.status==='delivered'?'Entregue':'Pendente']
+   .map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')});
+ const sub=STORES.map(s=>{const l=list.filter(i=>i.store===s);
+  return l.length?`"";"";"Subtotal ${s} (${l.length})";"";"";"";"${String(kmSum(l).toFixed(1)).replace('.',',')}";"";"${String(sum(l).toFixed(2)).replace('.',',')}";""`:null}).filter(Boolean);
+ return new Blob(['\ufeff'+[head,...rows,...sub].join('\n')],{type:'text/csv;charset=utf-8'})}
+async function pdfBlob(list){
+ if(!window.jspdf)await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
+ if(!window.jspdf.jsPDF.API.autoTable)await loadScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js');
+ const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+ const W=210,M=14;let y=16;
+ doc.setFillColor(11,14,18);doc.roundedRect(M,y-8,W-2*M,30,4,4,'F');
+ doc.setTextColor(255,184,0);doc.setFont('helvetica','bold');doc.setFontSize(17);
+ doc.text('Leitor de Comanda',M+6,y+2);
+ doc.setTextColor(255,255,255);doc.setFontSize(11);doc.setFont('helvetica','normal');
+ doc.text('Histórico de entregas — '+PERIOD_LABEL[exportPeriod],M+6,y+9);
+ doc.text(new Date().toLocaleDateString('pt-BR'),W-M-6,y+9,{align:'right'});
+ y+=30;
+ doc.setTextColor(20,24,29);doc.setFontSize(12);doc.setFont('helvetica','bold');
+ doc.text(`${list.length} entregas  ·  ${money(sum(list))} em taxas  ·  ${kmFmt(kmSum(list))} da loja até os clientes`,M,y);y+=7;
+ // resumo por loja
+ const total=sum(list)||1;
+ for(const s of[...STORES,'Outra loja']){
+  const l=list.filter(i=>i.store===s);if(!l.length)continue;
+  const c=s==='Tele Xis'?[29,111,224]:s==='Charrua Burger'?[194,73,20]:[120,120,120];
+  doc.setFillColor(...c);doc.circle(M+2,y-1.4,2,'F');
+  doc.setFontSize(11);doc.setTextColor(20,24,29);
+  doc.text(`${s}: ${l.length} entregas · ${money(sum(l))} (${Math.round(sum(l)/total*100)}%) · ${kmFmt(kmSum(l))}`,M+7,y);y+=6.5;
+ }
+ y+=3;
+ // tabela por dia
+ const byDay={};list.forEach(d=>{const k=new Date(d.created_at).toLocaleDateString('pt-BR');(byDay[k]=byDay[k]||[]).push(d)});
+ for(const day of Object.keys(byDay)){
+  const dl=byDay[day];
+  if(y>258){doc.addPage();y=16}
+  doc.setFontSize(12);doc.setFont('helvetica','bold');doc.setTextColor(20,24,29);
+  doc.text(day,M,y);y+=2;
+  doc.autoTable({startY:y,margin:{left:M,right:M},
+   head:[['Hora','Loja','Cliente / endereço','Km','Min','Taxa']],
+   body:dl.map(d=>[new Date(d.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
+     d.store,[d.customer,addressLine(d)].filter(Boolean).join(' — ')||'—',
+     d.km!=null?String(d.km).replace('.',','):'—',d.minutes??'—',money(d.fee)]),
+   styles:{fontSize:9,cellPadding:2.2},headStyles:{fillColor:[20,24,29],textColor:[255,184,0]},
+   alternateRowStyles:{fillColor:[245,246,243]},
+   columnStyles:{0:{cellWidth:16},1:{cellWidth:30},3:{cellWidth:14,halign:'right'},4:{cellWidth:12,halign:'right'},5:{cellWidth:24,halign:'right'}}});
+  y=doc.lastAutoTable.finalY+6;
+  doc.setFontSize(10.5);doc.setFont('helvetica','bold');
+  doc.text(`Subtotal do dia: ${dl.length} entregas · ${money(sum(dl))} · ${kmFmt(kmSum(dl))}`,W-M,y,{align:'right'});y+=10;
+ }
+ if(y>272){doc.addPage();y=16}
+ doc.setFillColor(255,184,0);doc.roundedRect(M,y-6,W-2*M,13,3,3,'F');
+ doc.setTextColor(26,20,0);doc.setFontSize(13);doc.setFont('helvetica','bold');
+ doc.text('TOTAL GERAL: '+money(sum(list)),W/2,y+2.5,{align:'center'});
+ return doc.output('blob');
+}
+async function doExport(share){
+ const list=exportList();if(!list.length)return;
+ const fmt=document.querySelector('input[name=expFmt]:checked').value;
+ const btn=$('exportBtn');btn.disabled=true;btn.textContent='Gerando…';
+ try{
+  const blob=fmt==='pdf'?await pdfBlob(list):csvBlob(list);
+  const name='entregas-'+exportPeriod+'.'+(fmt==='pdf'?'pdf':'csv');
+  const file=new File([blob],name,{type:blob.type});
+  if(share&&navigator.canShare&&navigator.canShare({files:[file]})){
+   await navigator.share({files:[file],title:'Histórico de entregas'});
+  }else{
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+   toast(fmt==='pdf'?'PDF baixado ✓':'Planilha baixada ✓');
+  }
+  closeSheet('exportWrap');
+ }catch(e){if(e.name!=='AbortError')toast('Não consegui gerar agora. Tenta de novo.')}
+ renderExportPreview();
+}
+
+/* ---------- Apagar por período ---------- */
+function openDelete(){
+ $('deleteOptions').innerHTML=['today','week','month'].map(p=>{
+  const l=items.filter(i=>inPeriod(i,p));
+  return`<div class="radio-card" style="align-items:center">
+   <span style="flex:1"><b>${p==='today'?'Só hoje':p==='week'?'Últimos 7 dias':'Este mês'}</b><br>
+   <span class="muted small">${l.length} ${l.length===1?'entrega':'entregas'} · ${money(sum(l))}</span></span>
+   <button class="btn red" ${l.length?'':'disabled'} onclick="deletePeriod('${p}')">Apagar</button></div>`}).join('');
+ $('deleteWrap').classList.add('open');
+}
+async function deletePeriod(p){
+ const l=items.filter(i=>inPeriod(i,p));if(!l.length)return;
+ const label=p==='today'?'de hoje':p==='week'?'dos últimos 7 dias':'deste mês';
+ if(!confirm(`Apagar ${l.length} entregas ${label} (${money(sum(l))})? Não tem como desfazer.`))return;
+ const ids=new Set(l.map(i=>i.id));
+ items=items.filter(i=>!ids.has(i.id));
+ ids.forEach(id=>{selectedIds&&selectedIds.delete(id);cloudDelete(id)});
+ if(routeState)routeState.stops=routeState.stops.filter(id=>!ids.has(id));
+ persist();closeSheet('deleteWrap');renderAll();toast('Histórico apagado ✓');
+}
+
+/* ---------- Início ---------- */
+document.querySelectorAll('.sheet-wrap').forEach(w=>w.addEventListener('click',e=>{if(e.target===w)w.classList.remove('open')}));
+sb.auth.getSession().then(({data})=>{
+ if(data.session)show(data.session.user);else $('auth').style.display='block'});
+</script>
+</body>
+</html>
