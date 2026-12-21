@@ -155,9 +155,12 @@
   .modebtn small{display:block;font-size:11px;color:#bcd3e2;margin-top:2px}
   .modebtn.on{background:linear-gradient(180deg,#22d3ee,#0369a1);border-color:#a5f3fc;color:#fff}
   .modebtn.on small{color:#e0f2fe}
-  #playersHud{position:fixed;left:12px;top:86px;z-index:10;background:rgba(8,12,18,.66);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:7px 10px;font-size:12.5px;font-weight:800;line-height:1.55;display:none;max-width:46vw}
-  #ownHp{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:10;width:min(340px,52vw);display:none;text-align:center;font-weight:900;text-shadow:0 2px 6px #000}
-  #ownHpBar{height:12px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.5);border-radius:99px;overflow:hidden}
+  #playersHud{position:fixed;left:12px;top:150px;z-index:11;background:rgba(8,12,18,.66);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:7px 10px;font-size:12.5px;font-weight:800;line-height:1.55;display:none;max-width:46vw}
+  #ownHp{position:fixed;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top,0px));z-index:11;width:min(420px,64vw);display:none;text-align:center;font-weight:900;text-shadow:0 2px 6px #000;background:rgba(8,12,18,.72);border:2px solid rgba(255,255,255,.45);border-radius:16px;padding:7px 14px 10px;pointer-events:none}
+  #ownHpText{font-size:21px;letter-spacing:.04em}
+  .phpbar{height:7px;background:rgba(255,255,255,.22);border-radius:99px;overflow:hidden;margin:2px 0 6px}
+  .phpfill{height:100%;background:linear-gradient(90deg,#22d3ee,#a3e635);border-radius:99px;transition:width .2s}
+  #ownHpBar{height:16px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.5);border-radius:99px;overflow:hidden}
   #ownHpFill{height:100%;width:100%;background:linear-gradient(90deg,#22d3ee,#a3e635);transition:width .2s}
   #tagCard{position:fixed;inset:0;z-index:18;display:none;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle,transparent 30%,rgba(220,38,38,.45))}
   #tagCard div{background:rgba(8,12,18,.88);border:2px solid #ffcf3f;border-radius:18px;padding:18px 28px;font-size:26px;font-weight:900;text-align:center}
@@ -193,7 +196,7 @@
 <div id="hitmark"><span class="t"></span><span class="b"></span><span class="l"></span><span class="r"></span></div>
 <div id="toast"></div>
 <div id="playersHud"></div>
-<div id="ownHp"><div id="ownHpText">❤️ 500</div><div id="ownHpBar"><div id="ownHpFill"></div></div></div>
+<div id="ownHp"><div id="ownHpText">❤️ SUA VIDA 500 / 500</div><div id="ownHpBar"><div id="ownHpFill"></div></div></div>
 <div id="tagCard"><div id="tagText">ACERTADO!</div></div>
 <div id="dirArrow">▶</div>
 <div id="hint" style="opacity:0">Aponte pro jogador de verdade na câmera e atire</div>
@@ -1614,8 +1617,9 @@ function toast(msg,ms){
 }
 function updateHUD(){
   var a=$('ammoNum'); a.textContent=G.ammo;
-  var oh=$('ownHp'); if(oh){oh.style.display=(G.playing&&(MP.started||G.solo))?'block':'none';
-    $('ownHpText').textContent='❤️ '+Math.max(0,Math.round(G.hp))+' / '+G.maxHp;
+  var oh=$('ownHp'); if(oh){oh.style.display=(G.playing||MP.connected||MP.started||G.solo)?'block':'none';
+    $('ownHpText').textContent='❤️ SUA VIDA '+Math.max(0,Math.round(G.hp))+' / '+G.maxHp;
+    $('ownHpFill').style.background=G.hp<=125?'linear-gradient(90deg,#ef4444,#f97316)':G.hp<=250?'linear-gradient(90deg,#f59e0b,#a3e635)':'linear-gradient(90deg,#22d3ee,#a3e635)';
     $('ownHpFill').style.width=clamp(G.hp/G.maxHp*100,0,100)+'%';}
   a.className='n'+(G.ammo<=Math.max(2,G.mag*0.15)?' low':'');
 }
@@ -2464,19 +2468,22 @@ function mpRenderLobby(){
     }).join('<br>');
   }
   var hud=$('playersHud');
-  if(hud){hud.style.display=MP.started?'block':'none';
+  if(hud){hud.style.display=(MP.connected&&list.length)?'block':'none';
     hud.innerHTML=list.map(function(p){
       var dot=MP.mode==='teams'?(p.team==='red'?'🔴':'🔵'):'⚡';
-      return dot+' '+p.name+' ❤️'+Math.max(0,Math.round(p.hp==null?500:p.hp));}).join('<br>');}
+      var hp=Math.max(0,Math.round(p.hp==null?500:p.hp));
+      return dot+' '+p.name+(p.id===MP.id?' (você)':'')+' ❤️'+hp+'/500'+
+        '<div class="phpbar"><div class="phpfill" style="width:'+Math.max(0,Math.min(100,hp/5))+'%"></div></div>';}).join('');}
   $('teamRow').style.display=(MP.mode==='teams'&&MP.roomCode)?'flex':'none';
-  $('mpStartBtn').style.display=(MP.host&&MP.connected&&list.length>=2)?'block':'none';
-  $('mpStartBtn').textContent=MP.started?'↻ REINICIAR PARTIDA':'▶ INICIAR PARTIDA ('+list.length+' jogadores)';
+  $('mpStartBtn').style.display=(MP.host&&MP.connected)?'block':'none';
+  $('mpStartBtn').disabled=list.length<2;
+  $('mpStartBtn').textContent=MP.started?'↻ REINICIAR PARTIDA':list.length<2?'⏳ ESPERANDO O AMIGO ENTRAR…':'▶ INICIAR PARTIDA ('+list.length+' jogadores)';
 }
 function mpTrack(){
   if(!MP.channel||!MP.connected)return;
   MP.channel.track({id:MP.id,name:MP.name,host:MP.host,mode:MP.mode,team:MP.team,
     hp:Math.max(0,Math.round(G.hp)),alive:G.alive,score:G.score,kills:G.kills,
-    heading:mpHeading(),calibrated:MP.calibrated,absolute:headingAbsolute,at:Date.now()});
+    heading:mpHeading(),calibrated:MP.calibrated,absolute:headingAbsolute,started:MP.started,at:Date.now()});
 }
 function mpStartMatch(){
   MP.started=true;MP.diedSent=false;G.solo=false;MP.seenShots={};
@@ -2529,6 +2536,8 @@ function mpOnPresence(){
   }
   MP.players={};
   people.forEach(function(p){MP.players[p.id]=p;});
+  var someoneStarted=people.some(function(p){return p.id!==MP.id&&p.started;});
+  if(someoneStarted&&!MP.started&&MP.connected){setTimeout(function(){if(!MP.started)mpStartMatch();},50);}
   if(!MP.players[MP.id])MP.players[MP.id]={id:MP.id,name:MP.name,host:MP.host,team:MP.team,hp:G.hp,alive:G.alive};
   mpRenderLobby();
   if(MP.started)mpCheckEnd();
@@ -2550,6 +2559,7 @@ function mpConnect(code,host){
   ch.on('presence',{event:'sync'},mpOnPresence);
   ch.on('broadcast',{event:'shot'},function(m){mpOnShot(m.payload||{});});
   ch.on('broadcast',{event:'hitack'},function(m){var p=m.payload||{};if(p.from===MP.id||p.target!==MP.id)return;
+    if(p.shotId&&MP.pendingShots)delete MP.pendingShots[p.shotId];
     G.score+=p.killed?300:60;if(p.killed)G.kills++;
     if(MP.players[p.from]){MP.players[p.from].hp=p.hp;if(p.killed)MP.players[p.from].alive=false;}
     var hm=$('hitmark');hm.style.opacity=1;setTimeout(function(){hm.style.opacity=0;},260);
@@ -2561,14 +2571,16 @@ function mpConnect(code,host){
   ch.on('broadcast',{event:'start'},function(m){var p=m.payload||{};if(p.from===MP.id)return;
     if(p.mode){MP.mode=p.mode;G.mode=p.mode;syncModeButtons();}mpStartMatch();});
   ch.on('broadcast',{event:'state'},function(m){var p=m.payload||{};if(p.from===MP.id)return;
-    if(MP.players[p.from]){MP.players[p.from].hp=p.hp;MP.players[p.from].alive=p.alive;
-      MP.players[p.from].team=p.team;MP.players[p.from].score=p.score;MP.players[p.from].kills=p.kills;
-      MP.players[p.from].heading=p.heading;MP.players[p.from].calibrated=p.calibrated;
-      MP.players[p.from].absolute=p.absolute;}
+    if(!MP.players[p.from])MP.players[p.from]={id:p.from,name:p.name||'Jogador',host:!!p.host};
+    MP.players[p.from].hp=p.hp;MP.players[p.from].alive=p.alive;
+    MP.players[p.from].team=p.team;MP.players[p.from].score=p.score;MP.players[p.from].kills=p.kills;
+    MP.players[p.from].heading=p.heading;MP.players[p.from].calibrated=p.calibrated;
+    MP.players[p.from].absolute=p.absolute;MP.players[p.from].started=p.started;
+    if(p.started&&!MP.started){mpStartMatch();return;}
     mpRenderLobby();});
   ch.subscribe(function(status){
     if(status==='SUBSCRIBED'){MP.connected=true;mpTrack();
-      mpSetStatus('NA SALA '+code+' · '+mpModeLabel());mpStartTimers();mpRenderLobby();}
+      mpSetStatus('NA SALA '+code+' · '+mpModeLabel());mpStartTimers();mpRenderLobby();updateHUD();}
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){MP.connected=false;
       mpShowMsg('Não consegui conectar na sala. Confere a internet e tenta de novo.');mpSetStatus('SEM CONEXÃO');}
   });
@@ -2576,7 +2588,7 @@ function mpConnect(code,host){
 function mpStartTimers(){
   mpStopTimers();
   MP.timers.push(setInterval(function(){if(!MP.connected)return;
-    mpSend('state',{hp:Math.max(0,Math.round(G.hp)),alive:G.alive,team:MP.team,score:G.score,kills:G.kills,
+    mpSend('state',{name:MP.name,host:MP.host,started:MP.started,hp:Math.max(0,Math.round(G.hp)),alive:G.alive,team:MP.team,score:G.score,kills:G.kills,
       heading:mpHeading(),calibrated:MP.calibrated,absolute:headingAbsolute});
   },250));
 }
@@ -2606,19 +2618,37 @@ function mpPickTarget(myH){
   return best||foes[0].id;
 }
 function mpSendShot(){
-  if(!MP.connected||!MP.started||!G.alive)return;
+  if(!MP.connected||!G.alive)return;
+  if(!MP.started){
+    /* atirou antes do inicio sincronizar: dono inicia na hora;
+       convidado pede inicio e o estado do dono o coloca na partida */
+    if(MP.host&&mpPlayerList().length>=2){mpSend('start',{mode:MP.mode});mpStartMatch();}
+    else{toast('⏳ Esperando o dono da sala iniciar a partida…',1600);return;}
+  }
   var w=curW(), myH=mpHeading();
-  mpSend('shot',{shotId:MP.id+'-'+(++MP.shotSeq),target:mpPickTarget(myH),
+  var payload={shotId:MP.id+'-'+(++MP.shotSeq),target:mpPickTarget(myH),
     weapon:currentWeapon,heading:myH,pitch:aimPitchDeg,
     calibrated:MP.calibrated,absolute:headingAbsolute,
-    aiming:G.aiming,dmg:w.dmgBody,name:MP.name,team:MP.team});
+    aiming:G.aiming,dmg:w.dmgBody,name:MP.name,team:MP.team};
+  mpSend('shot',payload);
+  MP.pendingShots=MP.pendingShots||{};
+  MP.pendingShots[payload.shotId]={payload:payload,tries:0};
+  (function retry(id){
+    setTimeout(function(){
+      var pend=MP.pendingShots&&MP.pendingShots[id];
+      if(!pend||pend.tries>=3)return;
+      pend.tries++;mpSend('shot',pend.payload);retry(id);
+    },900);
+  })(payload.shotId);
   MP.lastShot=null;
 }
 function mpOnShot(p){
   if(p.from===MP.id||!MP.started||G.over||!G.alive)return;
   if(MP.mode==='teams'&&p.team===MP.team)return; /* fogo amigo desligado */
   if(p.target&&p.target!==MP.id)return; /* tiro era em outro jogador */
-  if(p.shotId){if(MP.seenShots[p.shotId])return;MP.seenShots[p.shotId]=1;}
+  if(p.shotId&&MP.seenShots[p.shotId]){var prev=MP.seenShots[p.shotId];
+    if(prev&&prev.hp!=null)mpSend('hitack',{target:p.from,shotId:p.shotId,victimName:MP.name,killed:prev.killed,hp:prev.hp});
+    return;}
   sfx.enemyShoot();buzz(18);
   var myH=mpHeading();
   var hit=false, diff=null, assist=false;
@@ -2626,29 +2656,26 @@ function mpOnShot(p){
      absoluta (norte de verdade). Sem isso, heading relativo de cada
      aparelho nao se compara e o acerto e assistido, pra vida cair. */
   var comparable=(p.calibrated&&MP.calibrated)||(p.absolute&&headingAbsolute);
+  var dmg=p.dmg||25;
   if(p.heading!=null&&myH!=null&&comparable){
-    /* ele acerta quando a direcao dele e oposta a minha (de frente).
-       Janela ampla: bussola de celular erra facil 15-30 graus. */
+    /* Bussola de celular erra muito e a calibracao pode sair invertida:
+       ela NUNCA veta o acerto (era isso que fazia o amigo nao perder
+       vida). Bem alinhado = dano cheio; desalinhado = metade, mas fere. */
     diff=angDiff(p.heading,(myH+180)%360);
-    var tol=p.aiming?32:48;
-    hit=diff<=tol;
+    var tol=p.aiming?40:60;
+    hit=true;
+    if(diff>tol){dmg=Math.max(5,Math.round(dmg/2));assist=true;}
   }else{
-    /* sem sensor comparavel neste aparelho: acerto assistido no alvo
-       escolhido pelo atirador (nunca em todo mundo ao mesmo tempo) */
     hit=true;assist=true;
   }
-  if(!hit){
-    mpSend('missack',{target:p.from,diff:diff});
-    return;
-  }
-  var dmg=p.dmg||25;
   G.hp-=dmg;G.lastHurt=G.time;G.shake=reduced?0.15:0.5;
   $('hurt').style.opacity=1;setTimeout(function(){$('hurt').style.opacity=0;},220);
   var tc=$('tagCard');$('tagText').innerHTML='🎯 '+(p.name||'Jogador')+' te acertou!<br><small>-'+dmg+' · ❤️ '+Math.max(0,Math.round(G.hp))+' / '+G.maxHp+'</small>';
   tc.style.display='flex';setTimeout(function(){tc.style.display='none';},900);
   sfx.hurt();buzz(70);updateHUD();
   var killed=G.hp<=0;
-  mpSend('hitack',{target:p.from,victimName:MP.name,killed:killed,hp:Math.max(0,Math.round(G.hp))});
+  if(p.shotId)MP.seenShots[p.shotId]={hp:Math.max(0,Math.round(G.hp)),killed:killed};
+  mpSend('hitack',{target:p.from,shotId:p.shotId,victimName:MP.name,killed:killed,hp:Math.max(0,Math.round(G.hp))});
   if(killed){G.alive=false;mpTrack();
     mpEnd('💥 VOCÊ CAIU!',(p.name||'Um jogador')+' te eliminou. Pontos: '+G.score+' · Eliminações: '+G.kills+'. Espera a próxima partida.');
     mpSend('state',{hp:0,alive:false,team:MP.team,score:G.score,kills:G.kills,heading:myH,calibrated:MP.calibrated,absolute:headingAbsolute});
