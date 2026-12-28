@@ -52,13 +52,17 @@ Regras que valem na partida:
 
 ## Arquivos
 
-- `index.html` — jogo completo (solo + multiplayer), Three.js embutido.
+- `index.html` — jogo completo (solo + multiplayer), visual realista tático
+  atual (modos Invadir/Dominar, sniper segurar = luneta 4× e soltar = tiro,
+  granada policial, equipe policial, voltar pro lobby inclusive na tela
+  "Favela Invadida") com o multiplayer fundido nos mesmos hooks de
+  tiro/dano/morte/granada/spawn/placar.
+- `assets/three.min.js` — Three.js (arquivo separado, cache do navegador).
 - `config.js` — configuração pública do Supabase.
-- `.nojekyll` — pra publicar no GitHub Pages sem o Jekyll mexer.
 
-Pra publicar: subir os três arquivos no GitHub Pages (ou qualquer hospedagem
-estática) e mandar o link. Precisa de internet nos celulares (o Supabase e a
-biblioteca dele vêm da rede; o resto do jogo é o arquivo).
+Pra publicar: subir `index.html`, `config.js` e `assets/three.min.js` no
+GitHub Pages (ou qualquer hospedagem estática) e mandar o link. Precisa de
+internet nos celulares (o Supabase e a biblioteca dele vêm da rede).
 
 ## Limites honestos
 
@@ -71,9 +75,11 @@ biblioteca dele vêm da rede; o resto do jogo é o arquivo).
 - Plano grátis do Supabase tem cota mensal de mensagens do Realtime: partida
   de 4 jogadores usa na casa de dezenas de milhares de mensagens por
   10 minutos. Pra jogar com amigos tá tranquilo; se virar febre, revisar.
-- Testado: sintaxe de todo o JS, lógica completa da partida (sala, início,
-  tiro com raycast real no boneco remoto, sem fogo amigo, dano confirmado,
-  morte/placar/respawn, granada, fim aos 15) em ambiente controlado.
+- Testado: sintaxe de todo o JS e lógica completa da partida com dois
+  clientes simulados contra o código real fundido (sala por código, início
+  sincronizado, boneco remoto, posição, dano confirmado pelo alvo, sem fogo
+  amigo, proteção de respawn, morte/placar/respawn 3s, tiro e granada
+  sincronizados, fim aos 15).
   **Não testado ainda**: dois celulares reais na rede (o ambiente de
   construção não alcançou o Supabase) — primeiro teste é com o Krissilva e
   um amigo, de preferência um de cada lado.
