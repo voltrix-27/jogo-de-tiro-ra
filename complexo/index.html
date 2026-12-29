@@ -1893,9 +1893,12 @@ function cylBetween(parent,a,b,r0,r1,mat,seg){
 }
 var cableMatG=new THREE.MeshStandardMaterial({color:0x11151a,map:grainTex,roughness:0.72,metalness:0.08,envMapIntensity:0.35});
 function cableCurve(a,b,sag,r){
-  var mid=a.clone().add(b).multiplyScalar(0.5);mid.y-=sag;
+  var span=Math.hypot(b.x-a.x,b.z-a.z);
+  var sg=Math.max(0.05,Math.min(1.15,span*0.038));
+  if(sag)sg=(sg+Math.min(sag,1.2))/2;
+  var mid=a.clone().add(b).multiplyScalar(0.5);mid.y-=sg*2;
   var tube=new THREE.Mesh(new THREE.TubeGeometry(
-    new THREE.QuadraticBezierCurve3(a,mid,b),8,r||0.024,4,false),cableMatG);
+    new THREE.QuadraticBezierCurve3(a,mid,b),16,r||0.024,4,false),cableMatG);
   scene.add(tube);return tube;
 }
 /* vidro de janela: reflexo de céu, cortina, persiana e janela acesa */
@@ -2227,18 +2230,18 @@ function buildPole(x,z,baseY,trafo,guy){
   plaque.position.set(x,baseY+2.62,z+dir*0.235);
   plaque.rotation.y=dir>0?0:Math.PI;scene.add(plaque);                  /* identificação */
   [[2.15,7.12],[1.75,6.55],[1.35,6.08]].forEach(function(arm,ai){
-    dBox(scene,arm[0],0.14-ai*0.02,0.14-ai*0.02,x,baseY+arm[1],z,crossMatG);
+    dBox(scene,0.14-ai*0.02,0.14-ai*0.02,arm[0],x,baseY+arm[1],z,crossMatG);
     [-1,1].forEach(function(sd){ /* mão francesa da cruzeta */
       cylBetween(scene,new THREE.Vector3(x,baseY+arm[1]-0.62,z),
-        new THREE.Vector3(x+sd*(arm[0]/2-0.12),baseY+arm[1]-0.05,z),0.028,0.028,darkMetal,5);
+        new THREE.Vector3(x,baseY+arm[1]-0.05,z+sd*(arm[0]/2-0.12)),0.028,0.028,darkMetal,5);
     });
   });
   [[-0.8,7.12],[0,7.12],[0.8,7.12],[-0.62,6.55],[0.62,6.55]].forEach(function(ins,ii){
     var pin=new THREE.Mesh(cachedGeo('pin',function(){return new THREE.CylinderGeometry(0.03,0.03,0.14,6);}),darkMetal);
-    pin.position.set(x+ins[0],baseY+ins[1]+0.12,z);scene.add(pin);
+    pin.position.set(x,baseY+ins[1]+0.12,z+ins[0]);scene.add(pin);
     var bell=new THREE.Mesh(cachedGeo('bell',function(){return new THREE.CylinderGeometry(0.045,0.085,0.13,7);}),
       ii%2?colorMat(0x7a4a34):dishMat);                                  /* isolador de porcelana */
-    bell.position.set(x+ins[0],baseY+ins[1]+0.24,z);bell.castShadow=true;scene.add(bell);
+    bell.position.set(x,baseY+ins[1]+0.24,z+ins[0]);bell.castShadow=true;scene.add(bell);
   });
   cylBetween(scene,new THREE.Vector3(x,baseY+6.84,z),
     new THREE.Vector3(x,baseY+7.04,z+dir*0.6),0.042,0.038,darkMetal,6);   /* braço da luminária */
@@ -2268,7 +2271,7 @@ function buildPole(x,z,baseY,trafo,guy){
       var disc=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.075,0.04,9),dishMat);
       disc.position.set(x+0.6+off,baseY+6.58,z);scene.add(disc);
       cableCurve(new THREE.Vector3(x+0.6+off,baseY+6.78,z),
-        new THREE.Vector3(x+off*3.4,baseY+7.3,z),0.16,0.018);           /* ligação na rede */
+        new THREE.Vector3(x,baseY+7.3,z+off*3.4),0.16,0.018);           /* ligação na rede */
     });
     var warn=new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.22),colorMat(0xe8b81c));
     warn.position.set(x+0.6,baseY+5.95,z+dir*0.47);
@@ -3030,63 +3033,56 @@ var poleTops=[];
   var wireMat=new THREE.LineBasicMaterial({color:0x11151a,transparent:true,opacity:0.92});
   var cableMat=new THREE.MeshStandardMaterial({color:0x11151a,map:grainTex,roughness:0.72,metalness:0.08,envMapIntensity:0.35});
   function cableTube(a,b,sag,radius){
-    var mid=a.clone().add(b).multiplyScalar(0.5);mid.y-=sag;
+    var span=Math.hypot(b.x-a.x,b.z-a.z);
+    var sg=Math.max(0.05,Math.min(1.15,span*0.038));
+    if(sag)sg=(sg+Math.min(sag,1.2))/2;
+    var mid=a.clone().add(b).multiplyScalar(0.5);mid.y-=sg*2;
     var curve=new THREE.QuadraticBezierCurve3(a,mid,b);
-    var tube=new THREE.Mesh(new THREE.TubeGeometry(curve,8,radius||0.024,4,false),cableMat);
+    var tube=new THREE.Mesh(new THREE.TubeGeometry(curve,16,radius||0.024,4,false),cableMat);
     scene.add(tube);return tube;
   }
   var wireSegs=[]; /* todos os fios juntos num desenho só */
   function wire(a,b,sag){
     var px=0,py=0,pz=0;
-    for(var i=0;i<=14;i++){var t=i/14;
-      var x=lerp(a.x,b.x,t),y=lerp(a.y,b.y,t)-Math.sin(t*Math.PI)*sag,z=lerp(a.z,b.z,t);
+    var span=Math.hypot(b.x-a.x,b.z-a.z);
+    var sg=Math.max(0.16,Math.min(1.15,span*0.038));
+    if(sag)sg=(sg+Math.min(sag,1.2))/2;
+    var den=Math.cosh(1.6)-1;
+    for(var i=0;i<=20;i++){var t=i/20;
+      var shape=1-(Math.cosh(1.6*(2*t-1))-1)/den; /* catenaria: barriga no meio, ponta firme no poste */
+      var x=lerp(a.x,b.x,t),y=lerp(a.y,b.y,t)-shape*sg,z=lerp(a.z,b.z,t);
       if(i>0)wireSegs.push(px,py,pz,x,y,z);
       px=x;py=y;pz=z;}
   }
   function wireOff(a,b,dy,dz,sag){
     wire(new THREE.Vector3(a.x,a.y+dy,a.z+dz),new THREE.Vector3(b.x,b.y+dy,b.z+dz),sag);
   }
-  /* feixe de fios entre postes: três alturas, barriga diferente em cada um */
-  for(var i=0;i<poleTops.length-1;i++){
-    wire(poleTops[i],poleTops[i+1],1.1);
-    wireOff(poleTops[i],poleTops[i+1],0.24,0.12,1.32);
-    wireOff(poleTops[i],poleTops[i+1],-0.55,-0.1,0.92);
-    wireOff(poleTops[i],poleTops[i+1],-0.92,0.16,1.45);
-    wireOff(poleTops[i],poleTops[i+1],-1.18,-0.18,1.15);
-    cableTube(poleTops[i],poleTops[i+1],1.08,0.03);
-    cableTube(new THREE.Vector3(poleTops[i].x,poleTops[i].y-0.58,poleTops[i].z+0.1),
-      new THREE.Vector3(poleTops[i+1].x,poleTops[i+1].y-0.58,poleTops[i+1].z+0.1),1.34,0.024);
-    cableTube(new THREE.Vector3(poleTops[i].x,poleTops[i].y-1.02,poleTops[i].z-0.12),
-      new THREE.Vector3(poleTops[i+1].x,poleTops[i+1].y-1.02,poleTops[i+1].z-0.12),0.94,0.02);
-    /* feixe grosso de telecomunicação pendurado mais baixo, com barriga */
-    cableTube(new THREE.Vector3(poleTops[i].x,poleTops[i].y-1.62,poleTops[i].z+0.2),
-      new THREE.Vector3(poleTops[i+1].x,poleTops[i+1].y-1.62,poleTops[i+1].z+0.2),1.55,0.038);
-    wireOff(poleTops[i],poleTops[i+1],-1.78,0.3,1.7);
-    wireOff(poleTops[i],poleTops[i+1],0.42,-0.14,1.05);
+  /* feixe entre postes do MESMO lado da rua, em ordem ao longo dela:
+     ligar na ordem da lista cruzava a rua e as casas (fio bugado do print) */
+  function spanWires(a,b){
+    wireOff(a,b,-0.06,-0.8,1.0);   /* isoladores da cruzeta de cima */
+    wireOff(a,b,-0.06,0.8,1.15);
+    wireOff(a,b,-0.63,0,0.9);      /* cruzeta do meio */
+    cableTube(new THREE.Vector3(a.x,a.y-1.62,a.z),
+      new THREE.Vector3(b.x,b.y-1.62,b.z),1.25,0.034); /* feixe de telecom */
   }
+  [[5,0],[0,1],[1,6],[6,2],[3,4]].forEach(function(pr){
+    spanWires(poleTops[pr[0]],poleTops[pr[1]]);
+  });
   /* emaranhado preso em cada poste: voltas caindo da cruzeta pra caixa */
   poleTops.forEach(function(pt,pi){
-    cableTube(new THREE.Vector3(pt.x-0.82,pt.y-0.05,pt.z),
-      new THREE.Vector3(pt.x+0.3,pt.y-2.45,pt.z+0.1),0.72,0.021);
-    cableTube(new THREE.Vector3(pt.x+0.82,pt.y-0.05,pt.z),
-      new THREE.Vector3(pt.x+0.3,pt.y-2.55,pt.z+0.12),0.9,0.019);
-    cableTube(new THREE.Vector3(pt.x,pt.y-0.62,pt.z-0.08),
-      new THREE.Vector3(pt.x+(pi%2?1.7:-1.7),pt.y-1.55,pt.z+(pt.z>30?-2.4:2.4)),0.58,0.018);
+    cableTube(new THREE.Vector3(pt.x,pt.y-0.05,pt.z-0.8),
+      new THREE.Vector3(pt.x+0.3,pt.y-2.45,pt.z+0.1),0.55,0.02);
     cableTube(new THREE.Vector3(pt.x-0.5,pt.y-1.5,pt.z+0.22),
-      new THREE.Vector3(pt.x+0.55,pt.y-1.42,pt.z+0.22),0.85,0.026); /* laço pendurado */
+      new THREE.Vector3(pt.x+0.55,pt.y-1.42,pt.z+0.22),0.5,0.024); /* laço pendurado */
   });
-  wire(poleTops[0],new THREE.Vector3(-30,8,12),1.4);
-  wire(poleTops[7],new THREE.Vector3(30,7,-4),1.2);
   /* rabichos descendo do poste pras casas (o emaranhado clássico) */
   [[0,-24,7.6,17.5],[0,-9,6.8,17.5],[1,9,7.4,17.5],[2,33,8,17.5],[2,47,7.2,17.5],
    [3,-33,7.8,39.2],[4,18,7.4,39.2],[4,0,8.2,40.2],[5,-44,7,17.5],[6,20,6.6,8],
    [7,41,8.4,-8.5],[8,-40,8.6,-8.5],[9,0,7,-12.6],[1,-3,5.6,17.5],[6,26,6.2,16]
   ].forEach(function(d,di){
     var dest=new THREE.Vector3(d[1],d[2],d[3]);
-    wire(poleTops[d[0]],dest,rand(0.7,1.3));
-    wire(new THREE.Vector3(poleTops[d[0]].x,poleTops[d[0]].y-0.58,poleTops[d[0]].z),
-      new THREE.Vector3(dest.x,dest.y-0.28,dest.z),rand(0.85,1.45));
-    if(di%2===0)cableTube(poleTops[d[0]],dest,rand(0.75,1.2),0.02);
+    wire(new THREE.Vector3(poleTops[d[0]].x,poleTops[d[0]].y-0.63,poleTops[d[0]].z),dest,rand(0.6,1.0));
   });
   /* varais coloridos nos becos */
   var clothCols=[0xb03a34,0xd9b45c,0x3f7a6e,0xe6dfca,0x4a6b8a,0xc46a2a];
@@ -3935,44 +3931,43 @@ yield;
   var segs=[];
   function wire(a,b,sag){
     var px=0,py=0,pz=0;
-    for(var i=0;i<=14;i++){var t=i/14;
-      var x=lerp(a.x,b.x,t),y=lerp(a.y,b.y,t)-Math.sin(t*Math.PI)*sag,z=lerp(a.z,b.z,t);
+    var span=Math.hypot(b.x-a.x,b.z-a.z);
+    var sg=Math.max(0.16,Math.min(1.15,span*0.038));
+    if(sag)sg=(sg+Math.min(sag,1.2))/2;
+    var den=Math.cosh(1.6)-1;
+    for(var i=0;i<=20;i++){var t=i/20;
+      var shape=1-(Math.cosh(1.6*(2*t-1))-1)/den; /* catenaria: barriga no meio, ponta firme no poste */
+      var x=lerp(a.x,b.x,t),y=lerp(a.y,b.y,t)-shape*sg,z=lerp(a.z,b.z,t);
       if(i>0)segs.push(px,py,pz,x,y,z);
       px=x;py=y;pz=z;}
   }
   function cableTube(a,b,sag){
-    var mid=a.clone().add(b).multiplyScalar(0.5);mid.y-=sag;
+    var span=Math.hypot(b.x-a.x,b.z-a.z);
+    var sg=Math.max(0.05,Math.min(1.15,span*0.038));
+    if(sag)sg=(sg+Math.min(sag,1.2))/2;
+    var mid=a.clone().add(b).multiplyScalar(0.5);mid.y-=sg*2;
     var tube=new THREE.Mesh(new THREE.TubeGeometry(
-      new THREE.QuadraticBezierCurve3(a,mid,b),8,0.026,4,false),cableMat);
+      new THREE.QuadraticBezierCurve3(a,mid,b),16,0.026,4,false),cableMat);
     scene.add(tube);
   }
   function bundle(a,b,sag){
     sag=sag||1.05;
-    wire(a,b,sag);
-    wire(new THREE.Vector3(a.x,a.y+0.24,a.z+0.12),new THREE.Vector3(b.x,b.y+0.24,b.z+0.12),sag*1.25);
-    wire(new THREE.Vector3(a.x,a.y-0.55,a.z-0.1),new THREE.Vector3(b.x,b.y-0.55,b.z-0.1),sag*0.85);
-    wire(new THREE.Vector3(a.x,a.y-0.95,a.z+0.16),new THREE.Vector3(b.x,b.y-0.95,b.z+0.16),sag*1.35);
-    wire(new THREE.Vector3(a.x,a.y-1.2,a.z-0.18),new THREE.Vector3(b.x,b.y-1.2,b.z-0.18),sag*1.1);
-    wire(new THREE.Vector3(a.x,a.y+0.42,a.z-0.14),new THREE.Vector3(b.x,b.y+0.42,b.z-0.14),sag*0.95);
-    cableCurve(new THREE.Vector3(a.x,a.y-1.62,a.z+0.2),
-      new THREE.Vector3(b.x,b.y-1.62,b.z+0.2),sag*1.45,0.038);
-    cableTube(a,b,sag);
+    wire(new THREE.Vector3(a.x,a.y-0.06,a.z-0.8),new THREE.Vector3(b.x,b.y-0.06,b.z-0.8),sag);
+    wire(new THREE.Vector3(a.x,a.y-0.06,a.z+0.8),new THREE.Vector3(b.x,b.y-0.06,b.z+0.8),sag*1.15);
+    wire(new THREE.Vector3(a.x,a.y-0.63,a.z),new THREE.Vector3(b.x,b.y-0.63,b.z),sag*0.9);
+    cableCurve(new THREE.Vector3(a.x,a.y-1.62,a.z),
+      new THREE.Vector3(b.x,b.y-1.62,b.z),sag*1.25,0.034); /* feixe de telecom */
   }
-  function drop(a,x,y,z){ /* rabicho do poste pra casa */
-    var b=new THREE.Vector3(x,y,z);
-    wire(a,b,rand(0.7,1.2));
-    wire(new THREE.Vector3(a.x,a.y-0.58,a.z),new THREE.Vector3(x,y-0.3,z),rand(0.85,1.4));
-    if(Math.random()<0.6)cableTube(a,b,0.9);
+  function drop(a,x,y,z){ /* rabicho curto do poste pra casa do mesmo lado */
+    wire(new THREE.Vector3(a.x,a.y-0.63,a.z),new THREE.Vector3(x,y,z),rand(0.6,1.0));
   }
   /* ---- poste de concreto completo (construtor compartilhado) ---- */
   function pole(x,z,baseY,trafo){
     var top=buildPole(x,z,baseY,trafo,0);
-    cableCurve(new THREE.Vector3(x-0.82,top.y-0.05,z),
-      new THREE.Vector3(x+0.3,top.y-2.45,z+0.1),0.75,0.021);
-    cableCurve(new THREE.Vector3(x+0.82,top.y-0.05,z),
-      new THREE.Vector3(x+0.3,top.y-2.55,z+0.12),0.9,0.019);
+    cableCurve(new THREE.Vector3(x,top.y-0.05,z-0.8),
+      new THREE.Vector3(x+0.3,top.y-2.45,z+0.1),0.55,0.02);
     cableCurve(new THREE.Vector3(x-0.5,top.y-1.5,z+0.22),
-      new THREE.Vector3(x+0.55,top.y-1.42,z+0.22),0.85,0.026);
+      new THREE.Vector3(x+0.55,top.y-1.42,z+0.22),0.5,0.024);
     return top;
   }
   /* ---- portão de ferro: grade, travessa e diagonal ---- */
@@ -4215,17 +4210,13 @@ yield;
   /* postes da ladeira + fiação cruzando a rua e descendo pras casas */
   var ePoles=[pole(60,22.6,streetY(60)+0.14,true),pole(71,37.4,streetY(71)+0.14,false),
               pole(82,22.6,streetY(82)+0.14,true),pole(93,37.4,streetY(93)+0.14,false)];
-  bundle(poleTops[2],ePoles[0],1.7);
-  bundle(ePoles[0],ePoles[1]);bundle(ePoles[1],ePoles[2]);bundle(ePoles[2],ePoles[3]);
-  bundle(ePoles[3],new THREE.Vector3(104,(104-X0)*SLOPE+7.3,22.6),1.3);
+  bundle(poleTops[2],ePoles[0],1.2);
+  bundle(ePoles[0],ePoles[2]);bundle(ePoles[1],ePoles[3]); /* norte com norte, sul com sul */
+  bundle(ePoles[3],new THREE.Vector3(104,(104-X0)*SLOPE+7.3,37.4),1.1);
   drop(ePoles[0],61,streetY(61)+6.4,17.6);
-  drop(ePoles[0],62,streetY(62)+6.8,39.4);
   drop(ePoles[1],73,streetY(73)+7.2,39.4);
-  drop(ePoles[1],72,streetY(72)+6.6,17.6);
   drop(ePoles[2],83,streetY(83)+7.4,17.6);
-  drop(ePoles[2],84,streetY(84)+6.9,39.4);
   drop(ePoles[3],93,streetY(93)+6.5,39.4);
-  drop(ePoles[3],92,streetY(92)+6.2,17.6);
   /* carro compacto estacionado na subida, inclinado com a rua */
   addVehicle(68,25.7,0.03,0xd8dde2,'hatch',streetY(68)+0.03,ANG);
   addVehicle(86.5,34.4,Math.PI-0.03,0x2a8d7f,'hatch',streetY(86.5)+0.03,-ANG);
@@ -4266,7 +4257,7 @@ yield;
   retaining(38.75,0.6,[],-108,-56,westY);
   var wPoles=[pole(-66,22.6,westY(-66)+0.14,false),pole(-78,37.4,westY(-78)+0.14,true),
               pole(-90,22.6,westY(-90)+0.14,false),pole(-102,37.4,westY(-102)+0.14,true)];
-  bundle(wPoles[0],wPoles[1]);bundle(wPoles[1],wPoles[2]);bundle(wPoles[2],wPoles[3]);
+  bundle(wPoles[0],wPoles[2]);bundle(wPoles[1],wPoles[3]); /* mesmo lado */
   drop(wPoles[0],-64,westY(-64)+6.4,17.6);
   drop(wPoles[1],-80,westY(-80)+6.8,39.4);
   drop(wPoles[2],-86,westY(-86)+7.0,17.6);
@@ -4295,11 +4286,9 @@ yield;
   addVehicle(52,25.5,-0.02,0x7ab648,'hatch');
   var mPoles=[pole(-52,22.6,0.14,true),pole(-52,37.4,0.14,false),
               pole(48,22.6,0.14,false),pole(40,37.4,0.14,true)];
-  bundle(mPoles[0],mPoles[1]);
   bundle(mPoles[0],poleTops[5]);
   bundle(mPoles[1],poleTops[3]);
   bundle(mPoles[2],poleTops[2]);
-  bundle(mPoles[3],mPoles[2]);
   bundle(poleTops[4],mPoles[3]);
   bundle(mPoles[0],wPoles[0],1.3);
   drop(mPoles[0],-50,7.2,17.6);
